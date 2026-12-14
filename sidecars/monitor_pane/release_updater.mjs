@@ -793,7 +793,14 @@ export function createReleaseUpdater(options = {}) {
 // [MODIFIED BEGIN] 2026-11-24 09:55:01
 // Description: Bump default initialVersion fallback to 0.5.4.
 // ============================================================================
-    currentVersion: initialVersion = '0.5.4',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:45
+// Description: Bump default initialVersion fallback to 0.5.5.
+// ============================================================================
+    currentVersion: initialVersion = '0.5.5',
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:45
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 09:55:01
 // ============================================================================
@@ -885,8 +892,15 @@ export function createReleaseUpdater(options = {}) {
 // [MODIFIED BEGIN] 2026-11-24 09:55:01
 // Description: Bump initialVersion string fallback to 0.5.4.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:45
+// Description: Bump initialVersion string fallback to 0.5.5.
+// ============================================================================
   let currentVersion =
-    typeof initialVersion === 'string' && initialVersion.trim() ? initialVersion.trim() : '0.5.4';
+    typeof initialVersion === 'string' && initialVersion.trim() ? initialVersion.trim() : '0.5.5';
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:45
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 09:55:01
 // ============================================================================
@@ -1063,7 +1077,14 @@ export function createReleaseUpdater(options = {}) {
     }
 
     try {
-      beforeNetworkCheck?.({ manual });
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:45
+// Description: Await optional async beforeNetworkCheck proxy refresh hook before release check.
+// ============================================================================
+      await beforeNetworkCheck?.({ manual });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:45
+// ============================================================================
     } catch {
       // Ignore pre-check hook errors.
     }
@@ -1821,7 +1842,14 @@ export function createReleaseUpdater(options = {}) {
 // primary ZIP timeout/network failures.
 // ============================================================================
       try {
-        beforeNetworkCheck?.({ manual: true });
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:45
+// Description: Await optional async beforeNetworkCheck({ manual: true }) before hot-update download.
+// ============================================================================
+        await beforeNetworkCheck?.({ manual: true });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:45
+// ============================================================================
       } catch {
         // Ignore pre-download hook errors.
       }

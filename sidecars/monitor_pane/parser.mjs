@@ -64,6 +64,21 @@ const UTF8_DECODER = new TextDecoder('utf-8');
 // ============================================================================
 export const LEDGER_SCHEMA_VERSION = 6;
 // ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Export SQLITE_READONLY_TIMEOUT_MS (250ms) and helper
+// resolveDbTimeoutMs() to cap SQLite read-only lock stalls while allowing
+// optional positive finite dbTimeoutMs overrides.
+// ============================================================================
+export const SQLITE_READONLY_TIMEOUT_MS = 250;
+
+function resolveDbTimeoutMs(options) {
+  const raw = Number(options?.dbTimeoutMs);
+  return Number.isFinite(raw) && raw > 0 ? Math.max(1, Math.floor(raw)) : SQLITE_READONLY_TIMEOUT_MS;
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
+// ============================================================================
 // [MODIFIED END] 2026-11-24 09:50:59
 // ============================================================================
 // ============================================================================
@@ -478,8 +493,78 @@ export const DEFAULT_PREFS = Object.freeze({
 // ============================================================================
 
 const transcriptCache = new Map(); // cacheId -> { key, parsed }
-const MAX_TRANSCRIPT_CACHE = 128;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Raise MAX_TRANSCRIPT_CACHE to 512 and add bounded
+// subagentParentNegativeCache, parserCacheEpoch, and globalSummaryCache WeakMap
+// memoization state.
+// ============================================================================
+const MAX_TRANSCRIPT_CACHE = 512;
 const summariesDbCache = new Map(); // sumDbPath -> { key, bundle }
+const subagentParentNegativeCache = new Map(); // convIdLower -> { brainDirsSig, checkedAtMs }
+const MAX_SUBAGENT_NEG_CACHE = 512;
+const SUBAGENT_NEG_CACHE_TTL_MS = 30_000;
+let parserCacheEpoch = 0;
+const globalSummaryCache = new WeakMap(); // ledger -> { key, value }
+const metadataStoreIds = new WeakMap();
+let nextMetadataStoreId = 1;
+
+function setSubagentParentNegativeCache(targetLower, entry) {
+  if (subagentParentNegativeCache.has(targetLower)) {
+    subagentParentNegativeCache.delete(targetLower);
+  } else if (subagentParentNegativeCache.size >= MAX_SUBAGENT_NEG_CACHE) {
+    const oldestKey = subagentParentNegativeCache.keys().next().value;
+    if (oldestKey !== undefined) subagentParentNegativeCache.delete(oldestKey);
+  }
+  subagentParentNegativeCache.set(targetLower, entry);
+}
+
+function getMetadataStoreTag(metadataStore) {
+  if (!metadataStore || typeof metadataStore !== 'object') return 'none';
+  let id = metadataStoreIds.get(metadataStore);
+  if (!id) {
+    id = nextMetadataStoreId++;
+    metadataStoreIds.set(metadataStore, id);
+  }
+  const ver = typeof metadataStore.getVersion === 'function' ? metadataStore.getVersion() : '';
+  return `${id}:${ver}`;
+}
+
+function canonicalJson(val) {
+  if (val === null || val === undefined) return 'null';
+  if (typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map((item) => canonicalJson(item)).join(',')}]`;
+  const keys = Object.keys(val).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(val[k])}`).join(',')}}`;
+}
+
+function buildRuntimeCatalogSig(runtimeCatalog) {
+  if (!Array.isArray(runtimeCatalog) || runtimeCatalog.length === 0) return 'builtin';
+  return runtimeCatalog
+    .map((p) => {
+      if (!p || typeof p !== 'object') return '';
+      return [
+        p.id || '',
+        p.group || '',
+        p.label || '',
+        p.hint || '',
+        p.inputPer1M ?? '',
+        p.cachedPer1M ?? '',
+        p.outputPer1M ?? '',
+        p.longContextTier ? 1 : 0,
+        p.longInputMultiplier ?? '',
+        p.longOutputMultiplier ?? '',
+        p.pattern instanceof RegExp ? `${p.pattern.source}/${p.pattern.flags}` : '',
+        p.fallbackPattern instanceof RegExp
+          ? `${p.fallbackPattern.source}/${p.fallbackPattern.flags}`
+          : '',
+      ].join(':');
+    })
+    .join('|');
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-20 15:35:18
 // Description: Add bounded caches for combined multi-dir summaries bundles,
@@ -705,6 +790,16 @@ export function clearParserCache() {
   rosterFileCache.clear();
   swarmsListCache.clear();
 // ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Clear subagentParentNegativeCache and bump parserCacheEpoch
+// inside clearParserCache() so memoized summaries invalidate on cache reset.
+// ============================================================================
+  subagentParentNegativeCache.clear();
+  parserCacheEpoch += 1;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
+// ============================================================================
 // [MODIFIED END] 2026-11-20 15:35:18
 // ============================================================================
 }
@@ -822,6 +917,32 @@ function statOf(filePath) {
     return { mtimeMs: 0, size: -1 };
   }
 }
+
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Add zero-byte WAL normalization helpers so empty/absent -wal
+// mtime churn never causes spurious cache misses or ledger rebuilds.
+// ============================================================================
+function normalizeWalStatKey(walStat) {
+  return !walStat || walStat.size <= 0 ? '0:0' : `${walStat.mtimeMs}:${walStat.size}`;
+}
+
+function effectiveWalMtimeMs(walStat) {
+  return walStat && walStat.size > 0 ? walStat.mtimeMs : 0;
+}
+
+function normalizeCacheKeyWalSegment(key) {
+  if (typeof key !== 'string' || !key) return '';
+  const parts = key.split('|');
+  if (parts.length >= 4 && (parts[1].endsWith(':0') || parts[1].endsWith(':-1'))) {
+    parts[1] = '0:0';
+    return parts.join('|');
+  }
+  return key;
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-17 17:19:56
@@ -1162,16 +1283,25 @@ function mapDbStepStatus(statusInt) {
  * Reads `<appData>/conversations/<convId>.db` in strict `readOnly: true` mode.
  * Returns null on SQLITE_BUSY / corrupt / open failure so callers fallback gracefully.
  */
-export function parseConversationDb(convId, dbPath, walPath = '') {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Ignore zero-byte WAL mtime and use SQLITE_READONLY_TIMEOUT_MS
+// (with optional options.dbTimeoutMs override) in parseConversationDb().
+// ============================================================================
+export function parseConversationDb(convId, dbPath, walPath = '', options = {}) {
   if (!isValidConversationId(convId) || !dbPath) return null;
   const dbStat = statOf(dbPath);
   if (dbStat.size < 0) return null;
   const walStat = walPath ? statOf(walPath) : { mtimeMs: 0, size: -1 };
-  const dbMtimeMs = Math.max(dbStat.mtimeMs, walStat.mtimeMs);
+  const dbMtimeMs = Math.max(dbStat.mtimeMs, effectiveWalMtimeMs(walStat));
+  const resolvedTimeoutMs = resolveDbTimeoutMs(options);
 
   let db = null;
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 2500 });
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: resolvedTimeoutMs });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-16 22:04:00
@@ -1847,8 +1977,14 @@ const EMPTY_SUMMARIES_BUNDLE = Object.freeze({
   sideQuestionParentById: freezeReadOnlyMap(new Map()),
 });
 
-export function readConversationSummariesBundle(appDataDirs) {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Normalize zero-byte WAL stat key, use SQLITE_READONLY_TIMEOUT_MS
+// (with optional dbTimeoutMs override), and preserve cached bundle on busy errors.
+// ============================================================================
+export function readConversationSummariesBundle(appDataDirs, options = {}) {
   const activeEntries = [];
+  const resolvedTimeoutMs = resolveDbTimeoutMs(options);
 
   for (const appData of appDataDirs || []) {
     const sumDbPath = join(appData, 'conversation_summaries.db');
@@ -1856,13 +1992,17 @@ export function readConversationSummariesBundle(appDataDirs) {
     const dbStat = statOf(sumDbPath);
     if (dbStat.size < 0) continue;
     const walStat = statOf(sumWalPath);
-    const statKey = `${dbStat.mtimeMs}:${dbStat.size}|${walStat.mtimeMs}:${walStat.size}`;
+    const statKey = `${dbStat.mtimeMs}:${dbStat.size}|${normalizeWalStatKey(walStat)}`;
 
-    let cached = summariesDbCache.get(sumDbPath);
+    const prevCached = summariesDbCache.get(sumDbPath);
+    let cached = prevCached;
     if (!cached || cached.key !== statKey || !cached.bundle) {
       let db = null;
       try {
-        db = new DatabaseSync(sumDbPath, { readOnly: true, timeout: 2500 });
+        db = new DatabaseSync(sumDbPath, { readOnly: true, timeout: resolvedTimeoutMs });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
         const summaryQueries = [
           'SELECT conversation_id, title, preview, workspace_uris, agent_name, parent_conversation_id, raw_summary FROM conversation_summaries',
           'SELECT conversation_id, title, workspace_uris, agent_name, parent_conversation_id, raw_summary FROM conversation_summaries',
@@ -2018,6 +2158,16 @@ export function readConversationSummariesBundle(appDataDirs) {
         summariesDbCache.set(sumDbPath, cached);
       } catch {
         // Keep previous cached bundle if SQLite is momentarily busy.
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Explicitly reuse prior cached bundle for this appData dir on DB open/query failure.
+// ============================================================================
+        if (prevCached?.bundle) {
+          cached = prevCached;
+        }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
       } finally {
         if (db) {
           try {
@@ -2140,8 +2290,8 @@ export function readConversationSummariesBundle(appDataDirs) {
 /**
  * Reads `<appData>/conversation_summaries.db` in read-only mode, cached by `.db` + `.db-wal` stat.
  */
-function readConversationSummariesMap(appDataDirs) {
-  return readConversationSummariesBundle(appDataDirs).byConvId;
+function readConversationSummariesMap(appDataDirs, options = {}) {
+  return readConversationSummariesBundle(appDataDirs, options).byConvId;
 }
 // ============================================================================
 // [MODIFIED END] 2026-11-19 20:21:11
@@ -2213,7 +2363,13 @@ function extractUuids(text, excludeId) {
  * Parses conversation telemetry from SQLite `conversations/<id>.db` + `transcript.jsonl`,
  * with 4-file stat caching (`.db` + `.db-wal` + `transcript.jsonl` + `transcript_full.jsonl`).
  */
-export function parseTranscript(convId, paths) {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Normalize zero-byte WAL in parseTranscript cacheKey/statMtimeMs,
+// forward options.dbTimeoutMs, and always return cached hasDbTelemetry hit when
+// SQLite DB read fails (even if transcript.jsonl stat changed while locked).
+// ============================================================================
+export function parseTranscript(convId, paths, options = {}) {
   if (!paths || !isValidConversationId(convId)) return null;
   const { dbPath, walPath, transcriptPath, fullTranscriptPath } = paths;
 
@@ -2224,7 +2380,7 @@ export function parseTranscript(convId, paths) {
 
   if (dbStat.size < 0 && tStat.size < 0) return null;
 
-  const primaryKey = `${dbStat.mtimeMs}:${dbStat.size}|${walStat.mtimeMs}:${walStat.size}|${tStat.mtimeMs}:${tStat.size}`;
+  const primaryKey = `${dbStat.mtimeMs}:${dbStat.size}|${normalizeWalStatKey(walStat)}|${tStat.mtimeMs}:${tStat.size}`;
   const cacheKey = `${primaryKey}|${fullStat.mtimeMs}:${fullStat.size}`;
   const cacheId = dbPath || transcriptPath;
 
@@ -2238,19 +2394,22 @@ export function parseTranscript(convId, paths) {
   let dbParsed = null;
   let dbReadFailed = false;
   if (dbStat.size >= 0) {
-    dbParsed = parseConversationDb(convId, dbPath, walPath);
+    dbParsed = parseConversationDb(convId, dbPath, walPath, options);
     if (!dbParsed) {
       dbReadFailed = true;
+      if (hit?.parsed?.hasDbTelemetry) {
+        return hit.parsed;
+      }
       if (tStat.size < 0) {
         return hit?.parsed || null;
-      }
-      if (hit?.parsed?.hasDbTelemetry && hit.tKey === `${tStat.mtimeMs}:${tStat.size}`) {
-        return hit.parsed;
       }
     }
   }
 
-  const statMtimeMs = Math.max(dbStat.mtimeMs, walStat.mtimeMs, tStat.mtimeMs);
+  const statMtimeMs = Math.max(dbStat.mtimeMs, effectiveWalMtimeMs(walStat), tStat.mtimeMs);
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 
   // DB-only conversation (no transcript.jsonl on disk)
   if (tStat.size < 0) {
@@ -4546,7 +4705,13 @@ function buildConversationTitle({
 // Description: Check subagentDescCache first in O(1), avoid redundant disk reads
 // via transcriptInvokeScanCache, and attach parentConversationId on matched hints.
 // ============================================================================
-function findSubagentParentHint(convId, appDataDirs, visited = new Set()) {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Add skipDiskScan option and brainDirsSig-validated bounded 30s
+// subagentParentNegativeCache in findSubagentParentHint() after checking
+// in-memory descriptor and transcript caches.
+// ============================================================================
+function findSubagentParentHint(convId, appDataDirs, visited = new Set(), opts = {}) {
   const targetLower = convId.toLowerCase();
   if (visited.has(targetLower)) return null;
   visited.add(targetLower);
@@ -4583,6 +4748,25 @@ function findSubagentParentHint(convId, appDataDirs, visited = new Set()) {
       }
       return { ...match, parentConversationId: parsed.convId };
     }
+  }
+
+  if (opts?.skipDiskScan === true) {
+    return null;
+  }
+
+  const brainDirsSig = (appDataDirs || [])
+    .map((d) => String(statOf(join(d, 'brain')).mtimeMs))
+    .join('|');
+  const nowMs = Date.now();
+  const negHit = subagentParentNegativeCache.get(targetLower);
+  if (
+    negHit &&
+    negHit.brainDirsSig === brainDirsSig &&
+    nowMs - negHit.checkedAtMs < SUBAGENT_NEG_CACHE_TTL_MS
+  ) {
+    subagentParentNegativeCache.delete(targetLower);
+    subagentParentNegativeCache.set(targetLower, negHit);
+    return null;
   }
 
   const isUuid36 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
@@ -4645,15 +4829,26 @@ function findSubagentParentHint(convId, appDataDirs, visited = new Set()) {
               parentParsed,
               parentTimeline.modelByStepIdx,
             ).find((d) => d.conversationId.toLowerCase() === targetLower);
-            if (reMatched) return { ...reMatched, parentConversationId: candidateId };
+            if (reMatched) {
+              subagentParentNegativeCache.delete(targetLower);
+              return { ...reMatched, parentConversationId: candidateId };
+            }
           }
         }
+        subagentParentNegativeCache.delete(targetLower);
         return { ...match, parentConversationId: candidateId };
       }
     }
   }
+  setSubagentParentNegativeCache(targetLower, {
+    brainDirsSig,
+    checkedAtMs: Date.now(),
+  });
   return null;
 }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-17 21:28:27
 // ============================================================================
@@ -5272,7 +5467,7 @@ export function analyzeConversation(convId, options = {}) {
   const paths = resolveConversationPaths(convId, appDataDirs);
   if (!paths) return null;
 
-  const parsed = parseTranscript(convId, paths);
+  const parsed = parseTranscript(convId, paths, options);
   if (!parsed) return null;
 
   const swarmInfo = findSwarmMembership(convId, appDataDirs);
@@ -5286,7 +5481,7 @@ export function analyzeConversation(convId, options = {}) {
 // Description: Read cached conversation_summaries bundle (including Side
 // Questions parent/child maps) once early in analyzeConversation().
 // ============================================================================
-  const summariesBundle = readConversationSummariesBundle(appDataDirs);
+  const summariesBundle = readConversationSummariesBundle(appDataDirs, options);
   const summaries = summariesBundle.byConvId;
   const sumMeta = summaries.get(convId);
   const sqParentMeta = summariesBundle.sideQuestionParentById.get(convId) || null;
@@ -5299,6 +5494,19 @@ export function analyzeConversation(convId, options = {}) {
     isValidConversationId(sumMeta.parentConversationId)
       ? sumMeta.parentConversationId
       : '';
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Detect known top-level conversations so findSubagentParentHint()
+// skips full-disk brain/ scans while untitled/test conversations still scan disk.
+// ============================================================================
+  const isKnownTopLevel = Boolean(
+    swarmInfo?.isCoordinator ||
+      (summariesBundle.sideQuestionsByParent.get(convId)?.length || 0) > 0 ||
+      (sumMeta?.title && !summaryParentId),
+  );
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-17 21:28:27
 // ============================================================================
@@ -5338,7 +5546,16 @@ export function analyzeConversation(convId, options = {}) {
 // ============================================================================
   }
   if (defaultModel === 'Auto' && !swarmInfo && !parsed.hasDbTelemetry) {
-    subagentHint = findSubagentParentHint(convId, appDataDirs);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Forward skipDiskScan: isKnownTopLevel into early findSubagentParentHint().
+// ============================================================================
+    subagentHint = findSubagentParentHint(convId, appDataDirs, new Set(), {
+      skipDiskScan: isKnownTopLevel,
+    });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
     if (subagentHint?.defaultModel) {
       defaultModel = normalizeModelId(subagentHint.defaultModel);
     }
@@ -5848,8 +6065,15 @@ export function analyzeConversation(convId, options = {}) {
     storeMeta.title || sumMeta?.title || (isSideQuestion ? sqParentMeta.title : '') || '';
   const metaWorkspace = storeMeta.workspace || sumMeta?.workspace || '';
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:32
+// Description: Pass skipDiskScan: isKnownTopLevel to findSubagentParentHint()
+// while preserving untitled/test fallback discovery.
+// ============================================================================
   if (!isSwarmWorker && !isSideQuestion && !summaryParentId && !subagentHint) {
-    subagentHint = findSubagentParentHint(convId, appDataDirs);
+    subagentHint = findSubagentParentHint(convId, appDataDirs, new Set(), {
+      skipDiskScan: isKnownTopLevel,
+    });
   } else if (
     !subagentHint &&
     !swarmInfo &&
@@ -5857,8 +6081,13 @@ export function analyzeConversation(convId, options = {}) {
     !metaTitle &&
     !parsed.firstUserPrompt
   ) {
-    subagentHint = findSubagentParentHint(convId, appDataDirs);
+    subagentHint = findSubagentParentHint(convId, appDataDirs, new Set(), {
+      skipDiskScan: isKnownTopLevel,
+    });
   }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:32
+// ============================================================================
 
   const isChildSession = Boolean(
     isSwarmWorker || isSideQuestion || summaryParentId || subagentHint,
@@ -6161,6 +6390,36 @@ function addDatedStepToDays(days, stepMs, stepModel, step, threshold) {
 // [MODIFIED END] 2026-11-17 17:19:56
 // ============================================================================
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:38:55
+// Description: Add countLedgerEntrySteps() helper for rewind detection when
+// runtimeOwnKeysCache is cold (e.g. loaded from disk usage_ledger.json).
+// ============================================================================
+function countLedgerEntrySteps(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  if (Number.isFinite(entry.ownStepCount) && entry.ownStepCount >= 0) {
+    return entry.ownStepCount;
+  }
+  const daysSource =
+    entry.ownDays && typeof entry.ownDays === 'object' ? entry.ownDays : entry.days;
+  if (!daysSource || typeof daysSource !== 'object') return 0;
+  let total = 0;
+  for (const dayObj of Object.values(daysSource)) {
+    if (!dayObj || typeof dayObj !== 'object') continue;
+    if (Number.isFinite(dayObj.steps)) {
+      total += dayObj.steps;
+      continue;
+    }
+    for (const bucket of Object.values(dayObj.byModel || {})) {
+      total += Number(bucket?.steps) || 0;
+    }
+  }
+  return total;
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:38:55
+// ============================================================================
+
 /**
  * Creates a persistent incremental usage ledger (schema version 4).
  * Automatically migrates/rebuilds stale v1/v2/v3 ledgers cleanly from SQLite + transcripts,
@@ -6176,6 +6435,23 @@ export function createUsageLedger(initialData = null) {
   const runtimeOwnKeysCache = new Map(); // convIdLower -> { cacheKey, keysSet }
 
   let dirty = false;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:38:55
+// Description: Track monotonic ledger version, bounded pendingRewindForkIds,
+// and last full-scan state for fast active-only incremental sync().
+// ============================================================================
+  let version = 1;
+  const pendingRewindForkIds = new Set();
+  let lastFullScanMs = 0;
+  let lastDirSig = '';
+  let lastOnDiskCount = 0;
+  let lastPendingRebuildCount = 0;
+  let lastCandidatesById = new Map();
+  let lastCandidatesByLower = new Map();
+  let lastSummariesMap = null;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:38:55
+// ============================================================================
   if (initialData && typeof initialData === 'object') {
     if (Number.isFinite(Number(initialData.threshold)) && Number(initialData.threshold) > 0) {
       data.threshold = Number(initialData.threshold);
@@ -6192,13 +6468,13 @@ export function createUsageLedger(initialData = null) {
     }
   }
 
-  function getOwnKeysForCandidate(cand) {
+  function getOwnKeysForCandidate(cand, options = {}) {
     const lower = cand.convId.toLowerCase();
     const hit = runtimeOwnKeysCache.get(lower);
-    if (hit && hit.cacheKey === cand.cacheKey) {
+    if (hit && normalizeCacheKeyWalSegment(hit.cacheKey) === cand.cacheKey) {
       return hit.keysSet;
     }
-    const parsed = parseTranscript(cand.convId, cand.paths);
+    const parsed = parseTranscript(cand.convId, cand.paths, options);
     const keysSet = new Set();
     if (parsed) {
       for (const s of parsed.steps) {
@@ -6212,11 +6488,13 @@ export function createUsageLedger(initialData = null) {
   }
 
   function rebuildRecoveredParents(diskByLower, summariesMap, threshold) {
+    let recoveredChanged = false;
     // 1. Remove previously synthesized recovered-parent entries and restore any ownDays snapshots.
     for (const [cid, entry] of Object.entries(data.conversations)) {
       if (!entry || typeof entry !== 'object') continue;
       if (entry.cacheKey === 'recovered-parent') {
         delete data.conversations[cid];
+        recoveredChanged = true;
         continue;
       }
       if (entry.ownDays) {
@@ -6228,6 +6506,7 @@ export function createUsageLedger(initialData = null) {
         delete entry.ownDays;
         delete entry.ownOutputTokens;
         delete entry.ownObservedProfiles;
+        recoveredChanged = true;
       }
     }
 
@@ -6289,6 +6568,7 @@ export function createUsageLedger(initialData = null) {
         }
         target.observedProfiles = [...profileSet];
         dirty = true;
+        recoveredChanged = true;
         continue;
       }
 
@@ -6393,6 +6673,10 @@ export function createUsageLedger(initialData = null) {
         days,
       };
       dirty = true;
+      recoveredChanged = true;
+    }
+    if (recoveredChanged) {
+      version += 1;
     }
   }
 
@@ -6428,7 +6712,7 @@ export function createUsageLedger(initialData = null) {
     };
   }
 
-  function getSubagentDescriptorsForCandidate(cand, swarmMemberLookup) {
+  function getSubagentDescriptorsForCandidate(cand, swarmMemberLookup, options = {}) {
     if (!cand || !existsSync(cand.paths.transcriptPath)) return [];
     const memberMeta = swarmMemberLookup.get(cand.convId);
     const seedModel = memberMeta?.model || 'Auto';
@@ -6456,7 +6740,7 @@ export function createUsageLedger(initialData = null) {
         setSubagentDescCache(cand.convId, { cacheKey: descKey, descriptors: [] });
         return [];
       }
-      parsedParent = parseTranscript(cand.convId, cand.paths);
+      parsedParent = parseTranscript(cand.convId, cand.paths, options);
     }
 
     if (!parsedParent) {
@@ -6472,17 +6756,574 @@ export function createUsageLedger(initialData = null) {
 // [MODIFIED END] 2026-11-17 17:19:56
 // ============================================================================
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:38:55
+// Description: Implement shared runSyncRebuildPass() with post-rebuild rewind-only
+// child cascade (fixing parent-update fork storm), zero-byte WAL cacheKey
+// normalization, fast active-only incremental sync path, and getVersion().
+// ============================================================================
+  function runSyncRebuildPass({
+    appDataDirs,
+    allCandidates,
+    diskByLower,
+    needRebuild,
+    maxBatch,
+    priorityLower,
+    summariesMap,
+    threshold,
+    diskTopologyChanged,
+    options,
+  }) {
+    let batch = [];
+    const batchSet = new Set();
+    const needRebuildSet = new Set(needRebuild.map((c) => c.convId));
+
+    if (needRebuild.length > 0) {
+      if (maxBatch > 0 && needRebuild.length > maxBatch) {
+        batch = needRebuild.slice(0, maxBatch);
+        if (priorityLower && !batch.some((c) => c.convId.toLowerCase() === priorityLower)) {
+          const priorityCand = needRebuild.find((c) => c.convId.toLowerCase() === priorityLower);
+          if (priorityCand) {
+            batch.push(priorityCand);
+          }
+        }
+      } else {
+        batch = [...needRebuild];
+      }
+      for (const c of batch) batchSet.add(c.convId);
+
+      const swarms = listAllSwarms(appDataDirs);
+      const swarmMemberLookup = new Map();
+      const swarmTitleByCoord = new Map();
+      for (const s of swarms) {
+        if (s.roster.title) swarmTitleByCoord.set(s.coordinatorId, s.roster.title);
+        for (const [mName, member] of Object.entries(s.roster.members || {})) {
+          if (isValidConversationId(member?.conversation_id)) {
+            const rawSwarmModel = String(
+              member.model || member.applied_model || member.desired_model || '',
+            ).trim();
+            swarmMemberLookup.set(member.conversation_id, {
+              coordinatorId: s.coordinatorId,
+              swarmTitle: s.roster.title || '',
+              name: mName,
+              model: normalizeModelId(rawSwarmModel),
+              rawModel:
+                rawSwarmModel && !AUTO_UNKNOWN_RE.test(rawSwarmModel) ? rawSwarmModel : '',
+            });
+          }
+        }
+      }
+
+      const directSubagentHints = new Map();
+      const subagentHintMap = new Map();
+      let subagentHintMapPopulated = false;
+      const ensureSubagentHintsFor = (targetList) => {
+        const unresolved = [];
+        for (const c of targetList) {
+          if (c.hasDb || swarmMemberLookup.has(c.convId)) continue;
+          const convLower = c.convId.toLowerCase();
+          if (directSubagentHints.has(convLower)) continue;
+          const parentId = summariesMap.get(c.convId)?.parentConversationId;
+          if (parentId && isValidConversationId(parentId)) {
+            const parentCand = diskByLower.get(parentId.toLowerCase());
+            if (parentCand) {
+              const match = getSubagentDescriptorsForCandidate(
+                parentCand,
+                swarmMemberLookup,
+                options,
+              ).find((d) => d.conversationId.toLowerCase() === convLower);
+              if (match) {
+                directSubagentHints.set(convLower, match);
+                continue;
+              }
+            }
+          }
+          unresolved.push(convLower);
+        }
+        if (unresolved.length > 0 && !subagentHintMapPopulated) {
+          subagentHintMapPopulated = true;
+          for (const c of allCandidates) {
+            for (const desc of getSubagentDescriptorsForCandidate(c, swarmMemberLookup, options)) {
+              const key = desc.conversationId.toLowerCase();
+              if (!subagentHintMap.has(key)) subagentHintMap.set(key, desc);
+            }
+          }
+        }
+      };
+
+      ensureSubagentHintsFor(batch);
+
+      // Snapshot previous own step keys/counts BEFORE rebuilding batch so we only cascade on actual rewind.
+      const batchSnapshots = new Map();
+      for (const c of batch) {
+        const lower = c.convId.toLowerCase();
+        const prevKeysHit = runtimeOwnKeysCache.get(lower);
+        batchSnapshots.set(lower, {
+          prevOwnKeys: prevKeysHit?.keysSet || null,
+          prevStepCount: countLedgerEntrySteps(data.conversations[c.convId]),
+        });
+      }
+
+      const forkedRebuilds = [];
+      const batchOutcomes = new Map();
+
+      const rebuildSingleCandidate = (c) => {
+        pendingRewindForkIds.delete(c.convId);
+        const convLower = c.convId.toLowerCase();
+        try {
+          const parsed = parseTranscript(c.convId, c.paths, options);
+          if (!parsed) {
+            data.conversations[c.convId] = makeEmptyConvEntry(c, summariesMap);
+            dirty = true;
+            version += 1;
+            return { ok: false, ownKeysSet: null };
+          }
+          const memberMeta = swarmMemberLookup.get(c.convId);
+          const subHint = directSubagentHints.get(convLower) || subagentHintMap.get(convLower);
+          const defaultRawModel =
+            memberMeta?.rawModel ||
+            memberMeta?.model ||
+            subHint?.rawDefaultModel ||
+            subHint?.defaultModel ||
+            'Auto';
+          const { activeModel, activeRawModel, modelByStepIdx } = resolveModelTimeline(
+            parsed,
+            defaultRawModel,
+          );
+          const live = computeLiveStatus(parsed);
+          const speed = computeSpeed(
+            parsed,
+            c.convId,
+            modelByStepIdx,
+            options.timingStore,
+            activeModel,
+          );
+
+          let latestContextTotal = 0;
+          let totalOutputTokens = 0;
+          const days = {};
+          const observedProfiles = new Set();
+          const ownKeysSet = new Set();
+          const parentCascadeIdSet = new Set();
+          const clonedStepsRaw = [];
+
+          for (const step of parsed.steps) {
+            if (step.type === 'PLANNER_RESPONSE' && step.hasTokenTelemetry) {
+              latestContextTotal = step.input_tokens + step.cache_read_tokens;
+            } else if (step.type === 'COMPACTION_SUMMARY' && step.status === 'DONE') {
+              latestContextTotal = Math.max(0, Number(step.output_tokens) || 0);
+            }
+            if (!isBillableTokenStep(step)) continue;
+
+            const stepModel = normalizeModelId(
+              step.dbModel || modelByStepIdx.get(step.step_index) || 'Auto',
+            );
+
+            if (step.isClonedFromParent) {
+              if (isValidConversationId(step.originCascadeId)) {
+                parentCascadeIdSet.add(step.originCascadeId.toLowerCase());
+                clonedStepsRaw.push({
+                  originCascadeId: step.originCascadeId,
+                  botId: step.botId || '',
+                  step_index: step.step_index,
+                  createdAtMs: step.createdAtMs,
+                  fallbackMs: c.updatedAtMs,
+                  model: stepModel,
+                  rawDbModel: step.rawDbModel || '',
+                  input_tokens: step.input_tokens,
+                  cache_read_tokens: step.cache_read_tokens,
+                  output_tokens: step.output_tokens,
+                  isPlanner: step.type === 'PLANNER_RESPONSE',
+                  isCompactionDone: step.type === 'COMPACTION_SUMMARY' && step.status === 'DONE',
+                });
+              }
+              continue;
+            }
+
+            const ownKey = makeStepDedupeKey(convLower, step);
+            if (ownKeysSet.has(ownKey)) continue;
+            ownKeysSet.add(ownKey);
+
+            observedProfiles.add(resolveModelProfile(stepModel).id);
+            totalOutputTokens += step.output_tokens;
+
+            if (step.createdAtMs === null) continue;
+            addDatedStepToDays(days, step.createdAtMs, stepModel, step, threshold);
+          }
+
+          if (Object.keys(days).length === 0) {
+            const undatedSeen = new Set();
+            const undatedSteps = parsed.steps.filter(
+              (s) => isBillableTokenStep(s) && !s.isClonedFromParent && s.createdAtMs === null,
+            );
+            if (undatedSteps.length > 0) {
+              for (const step of undatedSteps) {
+                const ownKey = makeStepDedupeKey(convLower, step);
+                if (undatedSeen.has(ownKey)) continue;
+                undatedSeen.add(ownKey);
+                const stepModel = normalizeModelId(
+                  step.dbModel || modelByStepIdx.get(step.step_index) || 'Auto',
+                );
+                addDatedStepToDays(days, c.updatedAtMs, stepModel, step, threshold);
+              }
+            }
+          }
+
+          runtimeOwnKeysCache.set(convLower, { cacheKey: c.cacheKey, keysSet: ownKeysSet });
+
+          const sumEntry = summariesMap.get(c.convId);
+          const coordTitle = swarmTitleByCoord.get(c.convId);
+          const fallbackMemberTitle = memberMeta
+            ? memberMeta.coordinatorId === c.convId
+              ? memberMeta.swarmTitle
+              : memberMeta.swarmTitle
+                ? `${memberMeta.name} · ${memberMeta.swarmTitle}`
+                : memberMeta.name
+            : '';
+          const prevEntry = data.conversations[c.convId];
+          const nextEntry = {
+            cacheKey: c.cacheKey,
+            updatedAtMs: c.updatedAtMs,
+            onDisk: true,
+            activeModel,
+            activeRawModel: activeRawModel || activeModel,
+            latestContextTotal,
+            latestTokPerSec: speed.latestStepTokPerSec,
+            status: live.status,
+            totalOutputTokens,
+            ownStepCount: ownKeysSet.size,
+            title: sumEntry?.title || prevEntry?.title || '',
+            workspace: sumEntry?.workspace || prevEntry?.workspace || '',
+            fallbackTitle:
+              coordTitle ||
+              fallbackMemberTitle ||
+              subHint?.name ||
+              sumEntry?.agentName ||
+              parsed.firstUserPrompt ||
+              sumEntry?.preview ||
+              c.convId.slice(0, 8),
+            observedProfiles: [...observedProfiles],
+            days,
+          };
+          if (parentCascadeIdSet.size > 0) {
+            nextEntry.parentCascadeIds = [...parentCascadeIdSet];
+            forkedRebuilds.push({ entry: nextEntry, clonedStepsRaw });
+          }
+          data.conversations[c.convId] = nextEntry;
+          dirty = true;
+          version += 1;
+          return { ok: true, ownKeysSet };
+        } catch (err) {
+          console.error(
+            `[monitor_pane] skipping malformed conversation ${c.convId}: ${err?.message || err}`,
+          );
+          data.conversations[c.convId] = makeEmptyConvEntry(c, summariesMap);
+          dirty = true;
+          version += 1;
+          return { ok: false, ownKeysSet: null };
+        }
+      };
+
+      for (const c of batch) {
+        batchOutcomes.set(c.convId.toLowerCase(), rebuildSingleCandidate(c));
+      }
+
+      // Detect genuinely rewound parents and refresh affected child forks without cascading on normal growth.
+      const rewoundParentLowers = new Set();
+      for (const [lower, snap] of batchSnapshots) {
+        const outcome = batchOutcomes.get(lower);
+        if (!outcome?.ok || !outcome.ownKeysSet) continue;
+        if (snap.prevOwnKeys) {
+          for (const prevKey of snap.prevOwnKeys) {
+            if (!outcome.ownKeysSet.has(prevKey)) {
+              rewoundParentLowers.add(lower);
+              break;
+            }
+          }
+        } else if (snap.prevStepCount > 0 && outcome.ownKeysSet.size < snap.prevStepCount) {
+          rewoundParentLowers.add(lower);
+        }
+      }
+
+      if (rewoundParentLowers.size > 0) {
+        const affectedChildren = [];
+        for (const c of allCandidates) {
+          if (batchSet.has(c.convId)) continue;
+          const prev = data.conversations[c.convId];
+          if (
+            Array.isArray(prev?.parentCascadeIds) &&
+            prev.parentCascadeIds.some((pid) => rewoundParentLowers.has(pid))
+          ) {
+            affectedChildren.push(c);
+          }
+        }
+        if (affectedChildren.length > 0) {
+          if (maxBatch === 0) {
+            ensureSubagentHintsFor(affectedChildren);
+            for (const childCand of affectedChildren) {
+              batchSet.add(childCand.convId);
+              rebuildSingleCandidate(childCand);
+            }
+          } else {
+            for (const childCand of affectedChildren) {
+              pendingRewindForkIds.add(childCand.convId);
+            }
+          }
+        }
+      }
+
+      // Filter cloned steps to ONLY genuinely orphaned (deleted-parent or rewound-parent) steps.
+      for (const { entry, clonedStepsRaw } of forkedRebuilds) {
+        const orphanInheritedSteps = [];
+        for (const item of clonedStepsRaw) {
+          const originLower = item.originCascadeId.toLowerCase();
+          const parentCand = diskByLower.get(originLower);
+          if (parentCand) {
+            const parentOwnKeys = getOwnKeysForCandidate(parentCand, options);
+            const stepKey =
+              item.botId || `${originLower}:${item.step_index}:${item.createdAtMs ?? 0}`;
+            if (!parentOwnKeys.has(stepKey)) {
+              orphanInheritedSteps.push({ ...item, rewound: true });
+            }
+          } else {
+            orphanInheritedSteps.push({ ...item, rewound: false });
+          }
+        }
+        if (orphanInheritedSteps.length > 0) {
+          entry.orphanInheritedSteps = orphanInheritedSteps;
+        }
+      }
+    }
+
+    if (batch.length > 0 || diskTopologyChanged) {
+      rebuildRecoveredParents(diskByLower, summariesMap, threshold);
+    }
+
+    let unrebuiltNeedCount = 0;
+    for (const c of needRebuild) {
+      if (!batchSet.has(c.convId)) unrebuiltNeedCount += 1;
+    }
+    let extraPendingRewind = 0;
+    for (const id of pendingRewindForkIds) {
+      if (!needRebuildSet.has(id) && !batchSet.has(id)) {
+        extraPendingRewind += 1;
+      }
+    }
+
+    return {
+      rebuiltCount: batchSet.size,
+      pendingRebuildCount: unrebuiltNeedCount + extraPendingRewind,
+    };
+  }
+
   function sync(options = {}) {
     const appDataDirs = discoverAppDataDirs(options);
     const threshold = Number(options.threshold) || DEFAULT_PREFS.longContextThreshold;
+    const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
+    const fullScanIntervalMs =
+      Number.isFinite(Number(options.fullScanIntervalMs)) && Number(options.fullScanIntervalMs) > 0
+        ? Number(options.fullScanIntervalMs)
+        : 0;
+    const maxBatch =
+      Number.isFinite(Number(options.maxRebuildBatch)) && Number(options.maxRebuildBatch) > 0
+        ? Math.floor(Number(options.maxRebuildBatch))
+        : 0;
+    const priorityLower =
+      typeof options.priorityConvId === 'string' &&
+      isValidConversationId(options.priorityConvId.trim())
+        ? options.priorityConvId.trim().toLowerCase()
+        : '';
+
     if (data.threshold !== threshold) {
       data.threshold = threshold;
       data.conversations = {};
       runtimeOwnKeysCache.clear();
+      pendingRewindForkIds.clear();
+      lastFullScanMs = 0;
+      lastDirSig = '';
+      lastOnDiskCount = 0;
+      lastPendingRebuildCount = 0;
+      lastCandidatesById = new Map();
+      lastCandidatesByLower = new Map();
+      lastSummariesMap = null;
       dirty = true;
+      version += 1;
     }
 
-    const summariesMap = readConversationSummariesMap(appDataDirs);
+    const dirSig = appDataDirs
+      .map((d) => {
+        const cs = statOf(join(d, 'conversations'));
+        const bs = statOf(join(d, 'brain'));
+        return `${d}:${cs.mtimeMs}:${cs.size}:${bs.mtimeMs}:${bs.size}`;
+      })
+      .join('|');
+
+    const summariesMap = readConversationSummariesMap(appDataDirs, options);
+
+    const canTryFastPath =
+      fullScanIntervalMs > 0 &&
+      !options.forceFullScan &&
+      lastFullScanMs > 0 &&
+      nowMs >= lastFullScanMs &&
+      nowMs - lastFullScanMs < fullScanIntervalMs &&
+      dirSig === lastDirSig &&
+      lastPendingRebuildCount === 0 &&
+      pendingRewindForkIds.size === 0 &&
+      Object.keys(data.conversations).length > 0 &&
+      lastCandidatesById.size > 0;
+
+    if (canTryFastPath) {
+      const fastTargetLowers = new Set();
+      const fastTargetIds = [];
+      const addFastTarget = (rawId) => {
+        if (typeof rawId !== 'string') return;
+        const trimmed = rawId.trim();
+        if (!isValidConversationId(trimmed)) return;
+        const lower = trimmed.toLowerCase();
+        if (fastTargetLowers.has(lower)) return;
+        fastTargetLowers.add(lower);
+        fastTargetIds.push(trimmed);
+      };
+      if (
+        options.activeConvIds &&
+        typeof options.activeConvIds[Symbol.iterator] === 'function' &&
+        typeof options.activeConvIds !== 'string'
+      ) {
+        for (const id of options.activeConvIds) addFastTarget(id);
+      }
+      if (options.priorityConvId) addFastTarget(options.priorityConvId);
+
+      const sortedCachedOnDisk = [...lastCandidatesById.values()]
+        .filter((c) => data.conversations[c.convId]?.onDisk !== false)
+        .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+      for (let i = 0; i < sortedCachedOnDisk.length && i < 5; i++) {
+        addFastTarget(sortedCachedOnDisk[i].convId);
+      }
+
+      let fastAbortedToFull = false;
+      const fastProbed = [];
+      for (const id of fastTargetIds) {
+        const existingCand = lastCandidatesByLower.get(id.toLowerCase());
+        if (!existingCand) {
+          if (resolveConversationPaths(id, appDataDirs)) {
+            fastAbortedToFull = true;
+            break;
+          }
+          continue;
+        }
+        const dbStat = statOf(existingCand.paths.dbPath);
+        const tStat = statOf(existingCand.paths.transcriptPath);
+        if (dbStat.size < 0 && tStat.size < 0) {
+          fastAbortedToFull = true;
+          break;
+        }
+        const walStat = statOf(existingCand.paths.walPath);
+        const fullStat = statOf(existingCand.paths.fullTranscriptPath);
+        const updatedAtMs = Math.max(dbStat.mtimeMs, effectiveWalMtimeMs(walStat), tStat.mtimeMs);
+        const cacheKey = `${dbStat.mtimeMs}:${dbStat.size}|${normalizeWalStatKey(walStat)}|${tStat.mtimeMs}:${tStat.size}|${fullStat.mtimeMs}:${fullStat.size}`;
+        fastProbed.push({
+          ...existingCand,
+          hasDb: dbStat.size >= 0,
+          updatedAtMs,
+          cacheKey,
+        });
+      }
+
+      if (!fastAbortedToFull) {
+        for (const c of fastProbed) {
+          lastCandidatesById.set(c.convId, c);
+          lastCandidatesByLower.set(c.convId.toLowerCase(), c);
+        }
+
+        let fastTopologyOrStateChanged = false;
+        if (summariesMap !== lastSummariesMap) {
+          for (const cid of lastCandidatesById.keys()) {
+            const prev = data.conversations[cid];
+            const sumEntry = summariesMap.get(cid);
+            if (!prev || !sumEntry) continue;
+            if (sumEntry.title && prev.title !== sumEntry.title) {
+              prev.title = sumEntry.title;
+              dirty = true;
+              version += 1;
+            }
+            if (sumEntry.workspace && prev.workspace !== sumEntry.workspace) {
+              prev.workspace = sumEntry.workspace;
+              dirty = true;
+              version += 1;
+            }
+          }
+          lastSummariesMap = summariesMap;
+        }
+
+        const fastNeedRebuild = [];
+        for (const c of fastProbed) {
+          const prev = data.conversations[c.convId];
+          if (!prev || normalizeCacheKeyWalSegment(prev.cacheKey) !== c.cacheKey) {
+            fastNeedRebuild.push(c);
+            if (!prev || prev.cacheKey === 'recovered-parent') {
+              fastTopologyOrStateChanged = true;
+            }
+          } else {
+            if (prev.cacheKey !== c.cacheKey) {
+              prev.cacheKey = c.cacheKey;
+              version += 1;
+            }
+            if (prev.onDisk !== true) {
+              prev.onDisk = true;
+              dirty = true;
+              version += 1;
+              fastTopologyOrStateChanged = true;
+            }
+            if (prev.updatedAtMs !== c.updatedAtMs) {
+              prev.updatedAtMs = c.updatedAtMs;
+              dirty = true;
+              version += 1;
+              fastTopologyOrStateChanged = true;
+            }
+            const sumEntry = summariesMap.get(c.convId);
+            if (sumEntry) {
+              if (sumEntry.title && prev.title !== sumEntry.title) {
+                prev.title = sumEntry.title;
+                dirty = true;
+                version += 1;
+              }
+              if (sumEntry.workspace && prev.workspace !== sumEntry.workspace) {
+                prev.workspace = sumEntry.workspace;
+                dirty = true;
+                version += 1;
+              }
+            }
+          }
+        }
+        fastNeedRebuild.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+
+        const allCandidates = [...lastCandidatesById.values()].sort(
+          (a, b) => b.updatedAtMs - a.updatedAtMs,
+        );
+        const { pendingRebuildCount } = runSyncRebuildPass({
+          appDataDirs,
+          allCandidates,
+          diskByLower: lastCandidatesByLower,
+          needRebuild: fastNeedRebuild,
+          maxBatch,
+          priorityLower,
+          summariesMap,
+          threshold,
+          diskTopologyChanged: fastTopologyOrStateChanged,
+          options,
+        });
+        lastPendingRebuildCount = pendingRebuildCount;
+
+        return {
+          candidates: allCandidates,
+          onDiskCount: lastOnDiskCount,
+          pendingRebuildCount,
+          summariesMap,
+          didFullScan: false,
+        };
+      }
+    }
+
     const seenConvs = new Set();
     const candidates = [];
 
@@ -6521,8 +7362,8 @@ export function createUsageLedger(initialData = null) {
         const fullStat = statOf(fullTranscriptPath);
 
         seenConvs.add(lower);
-        const updatedAtMs = Math.max(dbStat.mtimeMs, walStat.mtimeMs, tStat.mtimeMs);
-        const cacheKey = `${dbStat.mtimeMs}:${dbStat.size}|${walStat.mtimeMs}:${walStat.size}|${tStat.mtimeMs}:${tStat.size}|${fullStat.mtimeMs}:${fullStat.size}`;
+        const updatedAtMs = Math.max(dbStat.mtimeMs, effectiveWalMtimeMs(walStat), tStat.mtimeMs);
+        const cacheKey = `${dbStat.mtimeMs}:${dbStat.size}|${normalizeWalStatKey(walStat)}|${tStat.mtimeMs}:${tStat.size}|${fullStat.mtimeMs}:${fullStat.size}`;
         candidates.push({
           convId: id,
           hasDb: dbStat.size >= 0,
@@ -6547,6 +7388,12 @@ export function createUsageLedger(initialData = null) {
     const diskByLower = new Map(candidates.map((c) => [c.convId.toLowerCase(), c]));
     let diskTopologyChanged = false;
 
+    for (const id of [...pendingRewindForkIds]) {
+      if (!diskIds.has(id)) {
+        pendingRewindForkIds.delete(id);
+      }
+    }
+
     for (const [existingId, entry] of Object.entries(data.conversations)) {
       if (
         !diskIds.has(existingId) &&
@@ -6556,6 +7403,7 @@ export function createUsageLedger(initialData = null) {
       ) {
         entry.onDisk = false;
         dirty = true;
+        version += 1;
         diskTopologyChanged = true;
       }
     }
@@ -6563,407 +7411,95 @@ export function createUsageLedger(initialData = null) {
     const needRebuild = [];
     for (const c of candidates) {
       const prev = data.conversations[c.convId];
-      if (!prev || prev.cacheKey !== c.cacheKey) {
+      if (!prev || normalizeCacheKeyWalSegment(prev.cacheKey) !== c.cacheKey) {
         needRebuild.push(c);
         if (!prev || prev.cacheKey === 'recovered-parent') {
           diskTopologyChanged = true;
         }
       } else {
+        if (prev.cacheKey !== c.cacheKey) {
+          prev.cacheKey = c.cacheKey;
+          version += 1;
+        }
         if (prev.onDisk !== true) {
           prev.onDisk = true;
           dirty = true;
+          version += 1;
           diskTopologyChanged = true;
         }
         if (prev.updatedAtMs !== c.updatedAtMs) {
           prev.updatedAtMs = c.updatedAtMs;
           dirty = true;
+          version += 1;
         }
         const sumEntry = summariesMap.get(c.convId);
         if (sumEntry) {
           if (sumEntry.title && prev.title !== sumEntry.title) {
             prev.title = sumEntry.title;
             dirty = true;
+            version += 1;
           }
           if (sumEntry.workspace && prev.workspace !== sumEntry.workspace) {
             prev.workspace = sumEntry.workspace;
             dirty = true;
+            version += 1;
           }
+        }
+        if (pendingRewindForkIds.has(c.convId)) {
+          needRebuild.push(c);
         }
       }
     }
 
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-17 17:19:56
-// Description: Support chunked cold-start batching (maxRebuildBatch + priorityConvId),
-// O(1) parent-subagent descriptor lookup, and per-conversation try/catch isolation.
-// ============================================================================
-    let batch = [];
-    if (needRebuild.length > 0) {
-      const maxBatch =
-        Number.isFinite(Number(options.maxRebuildBatch)) && Number(options.maxRebuildBatch) > 0
-          ? Math.floor(Number(options.maxRebuildBatch))
-          : 0;
-      const priorityLower =
-        typeof options.priorityConvId === 'string' &&
-        isValidConversationId(options.priorityConvId.trim())
-          ? options.priorityConvId.trim().toLowerCase()
-          : '';
+    const { pendingRebuildCount } = runSyncRebuildPass({
+      appDataDirs,
+      allCandidates: candidates,
+      diskByLower,
+      needRebuild,
+      maxBatch,
+      priorityLower,
+      summariesMap,
+      threshold,
+      diskTopologyChanged,
+      options,
+    });
 
-      if (maxBatch > 0 && needRebuild.length > maxBatch) {
-        batch = needRebuild.slice(0, maxBatch);
-        if (priorityLower && !batch.some((c) => c.convId.toLowerCase() === priorityLower)) {
-          const priorityCand = needRebuild.find((c) => c.convId.toLowerCase() === priorityLower);
-          if (priorityCand) {
-            batch.push(priorityCand);
-          }
-        }
-      } else {
-        batch = [...needRebuild];
-      }
-
-      // If a parent DB in this batch is being rebuilt/rewound, also refresh any cached on-disk child fork referencing it.
-      const batchLowers = new Set(batch.map((c) => c.convId.toLowerCase()));
-      const needRebuildSet = new Set(needRebuild.map((c) => c.convId));
-      const batchSet = new Set(batch.map((c) => c.convId));
-      for (const c of candidates) {
-        if (batchSet.has(c.convId)) continue;
-        const prev = data.conversations[c.convId];
-        if (
-          Array.isArray(prev?.parentCascadeIds) &&
-          prev.parentCascadeIds.some((pid) => batchLowers.has(pid))
-        ) {
-          if (!needRebuildSet.has(c.convId)) {
-            needRebuild.push(c);
-            needRebuildSet.add(c.convId);
-            batch.push(c);
-            batchSet.add(c.convId);
-          } else if (maxBatch === 0 || needRebuild.length <= maxBatch) {
-            batch.push(c);
-            batchSet.add(c.convId);
-          }
-        }
-      }
-
-      const swarms = listAllSwarms(appDataDirs);
-      const swarmMemberLookup = new Map();
-      const swarmTitleByCoord = new Map();
-      for (const s of swarms) {
-        if (s.roster.title) swarmTitleByCoord.set(s.coordinatorId, s.roster.title);
-        for (const [mName, member] of Object.entries(s.roster.members || {})) {
-          if (isValidConversationId(member?.conversation_id)) {
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-24 09:50:59
-// Description: Preserve rawModel on swarmMemberLookup entries in ledger sync().
-// ============================================================================
-            const rawSwarmModel = String(
-              member.model || member.applied_model || member.desired_model || '',
-            ).trim();
-            swarmMemberLookup.set(member.conversation_id, {
-              coordinatorId: s.coordinatorId,
-              swarmTitle: s.roster.title || '',
-              name: mName,
-              model: normalizeModelId(rawSwarmModel),
-              rawModel:
-                rawSwarmModel && !AUTO_UNKNOWN_RE.test(rawSwarmModel) ? rawSwarmModel : '',
-            });
-// ============================================================================
-// [MODIFIED END] 2026-11-24 09:50:59
-// ============================================================================
-          }
-        }
-      }
-
-      // Collect subagent parent hints when transcript-only conversations are rebuilt.
-      // Check summariesMap.parentConversationId first in O(1), then fall back to cached descriptor index.
-      const directSubagentHints = new Map();
-      const unresolvedTranscriptOnly = [];
-      for (const c of batch) {
-        if (c.hasDb || swarmMemberLookup.has(c.convId)) continue;
-        const convLower = c.convId.toLowerCase();
-        const parentId = summariesMap.get(c.convId)?.parentConversationId;
-        if (parentId && isValidConversationId(parentId)) {
-          const parentCand = diskByLower.get(parentId.toLowerCase());
-          if (parentCand) {
-            const match = getSubagentDescriptorsForCandidate(parentCand, swarmMemberLookup).find(
-              (d) => d.conversationId.toLowerCase() === convLower,
-            );
-            if (match) {
-              directSubagentHints.set(convLower, match);
-              continue;
-            }
-          }
-        }
-        unresolvedTranscriptOnly.push(convLower);
-      }
-
-      const subagentHintMap = new Map();
-      if (unresolvedTranscriptOnly.length > 0) {
-        for (const c of candidates) {
-          for (const desc of getSubagentDescriptorsForCandidate(c, swarmMemberLookup)) {
-            const key = desc.conversationId.toLowerCase();
-            if (!subagentHintMap.has(key)) subagentHintMap.set(key, desc);
-          }
-        }
-      }
-
-      const forkedRebuilds = [];
-
-      for (const c of batch) {
-        try {
-          const parsed = parseTranscript(c.convId, c.paths);
-          if (!parsed) {
-            data.conversations[c.convId] = makeEmptyConvEntry(c, summariesMap);
-            dirty = true;
-            continue;
-          }
-          const convLower = c.convId.toLowerCase();
-          const memberMeta = swarmMemberLookup.get(c.convId);
-          const subHint = directSubagentHints.get(convLower) || subagentHintMap.get(convLower);
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-24 09:50:59
-// Description: Pass raw default model into resolveModelTimeline() and capture
-// activeRawModel when syncing ledger entries (schema v6).
-// ============================================================================
-          const defaultRawModel =
-            memberMeta?.rawModel ||
-            memberMeta?.model ||
-            subHint?.rawDefaultModel ||
-            subHint?.defaultModel ||
-            'Auto';
-          const { activeModel, activeRawModel, modelByStepIdx } = resolveModelTimeline(
-            parsed,
-            defaultRawModel,
-          );
-// ============================================================================
-// [MODIFIED END] 2026-11-24 09:50:59
-// ============================================================================
-          const live = computeLiveStatus(parsed);
-// ============================================================================
-// [MODIFIED END] 2026-11-17 17:19:56
-// ============================================================================
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-17 10:13:00
-// Description: Pass activeModel to computeSpeed when updating ledger entries.
-// ============================================================================
-        const speed = computeSpeed(
-          parsed,
-          c.convId,
-          modelByStepIdx,
-          options.timingStore,
-          activeModel,
-        );
-// ============================================================================
-// [MODIFIED END] 2026-11-17 10:13:00
-// ============================================================================
-
-        let latestContextTotal = 0;
-        let totalOutputTokens = 0;
-        const days = {};
-        const observedProfiles = new Set();
-        const ownKeysSet = new Set();
-        const parentCascadeIdSet = new Set();
-        const clonedStepsRaw = [];
-
-        for (const step of parsed.steps) {
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-17 16:09:30
-// Description: Reset Tab 2 ledger latestContextTotal to summary output_tokens
-// on DONE COMPACTION_SUMMARY and propagate isCompactionDone for cloned steps.
-// ============================================================================
-          if (step.type === 'PLANNER_RESPONSE' && step.hasTokenTelemetry) {
-            latestContextTotal = step.input_tokens + step.cache_read_tokens;
-          } else if (step.type === 'COMPACTION_SUMMARY' && step.status === 'DONE') {
-            latestContextTotal = Math.max(0, Number(step.output_tokens) || 0);
-          }
-// ============================================================================
-// [MODIFIED END] 2026-11-17 16:09:30
-// ============================================================================
-          if (!isBillableTokenStep(step)) continue;
-
-          const stepModel = normalizeModelId(
-            step.dbModel || modelByStepIdx.get(step.step_index) || 'Auto',
-          );
-
-          if (step.isClonedFromParent) {
-            if (isValidConversationId(step.originCascadeId)) {
-              parentCascadeIdSet.add(step.originCascadeId.toLowerCase());
-              clonedStepsRaw.push({
-                originCascadeId: step.originCascadeId,
-                botId: step.botId || '',
-                step_index: step.step_index,
-                createdAtMs: step.createdAtMs,
-                fallbackMs: c.updatedAtMs,
-                model: stepModel,
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-19 13:35:05
-// Description: Preserve rawDbModel on cloned inherited steps for recovered parents.
-// ============================================================================
-                rawDbModel: step.rawDbModel || '',
-// ============================================================================
-// [MODIFIED END] 2026-11-19 13:35:05
-// ============================================================================
-                input_tokens: step.input_tokens,
-                cache_read_tokens: step.cache_read_tokens,
-                output_tokens: step.output_tokens,
-                isPlanner: step.type === 'PLANNER_RESPONSE',
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-17 16:09:30
-// Description: Record whether cloned step is a completed COMPACTION_SUMMARY.
-// ============================================================================
-                isCompactionDone: step.type === 'COMPACTION_SUMMARY' && step.status === 'DONE',
-// ============================================================================
-// [MODIFIED END] 2026-11-17 16:09:30
-// ============================================================================
-              });
-            }
-            continue;
-          }
-
-          const ownKey = makeStepDedupeKey(convLower, step);
-          if (ownKeysSet.has(ownKey)) continue;
-          ownKeysSet.add(ownKey);
-
-          observedProfiles.add(resolveModelProfile(stepModel).id);
-          totalOutputTokens += step.output_tokens;
-
-          if (step.createdAtMs === null) continue;
-          addDatedStepToDays(days, step.createdAtMs, stepModel, step, threshold);
-        }
-
-        // Preserve any undated own steps against updatedAtMs date if conversation has no dated own steps.
-        if (Object.keys(days).length === 0) {
-          const undatedSeen = new Set();
-          const undatedSteps = parsed.steps.filter(
-            (s) => isBillableTokenStep(s) && !s.isClonedFromParent && s.createdAtMs === null,
-          );
-          if (undatedSteps.length > 0) {
-            for (const step of undatedSteps) {
-              const ownKey = makeStepDedupeKey(convLower, step);
-              if (undatedSeen.has(ownKey)) continue;
-              undatedSeen.add(ownKey);
-              const stepModel = normalizeModelId(
-                step.dbModel || modelByStepIdx.get(step.step_index) || 'Auto',
-              );
-              addDatedStepToDays(days, c.updatedAtMs, stepModel, step, threshold);
-            }
-          }
-        }
-
-        runtimeOwnKeysCache.set(convLower, { cacheKey: c.cacheKey, keysSet: ownKeysSet });
-
-        const sumEntry = summariesMap.get(c.convId);
-        const coordTitle = swarmTitleByCoord.get(c.convId);
-        const fallbackMemberTitle = memberMeta
-          ? memberMeta.coordinatorId === c.convId
-            ? memberMeta.swarmTitle
-            : memberMeta.swarmTitle
-              ? `${memberMeta.name} · ${memberMeta.swarmTitle}`
-              : memberMeta.name
-          : '';
-        const prevEntry = data.conversations[c.convId];
-        const nextEntry = {
-          cacheKey: c.cacheKey,
-          updatedAtMs: c.updatedAtMs,
-          onDisk: true,
-          activeModel,
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-24 09:50:59
-// Description: Persist activeRawModel on ledger conversation records (schema v6).
-// ============================================================================
-          activeRawModel: activeRawModel || activeModel,
-// ============================================================================
-// [MODIFIED END] 2026-11-24 09:50:59
-// ============================================================================
-          latestContextTotal,
-          latestTokPerSec: speed.latestStepTokPerSec,
-          status: live.status,
-          totalOutputTokens,
-          title: sumEntry?.title || prevEntry?.title || '',
-          workspace: sumEntry?.workspace || prevEntry?.workspace || '',
-          fallbackTitle:
-            coordTitle ||
-            fallbackMemberTitle ||
-            subHint?.name ||
-            sumEntry?.agentName ||
-            parsed.firstUserPrompt ||
-            sumEntry?.preview ||
-            c.convId.slice(0, 8),
-          observedProfiles: [...observedProfiles],
-          days,
-        };
-        if (parentCascadeIdSet.size > 0) {
-          nextEntry.parentCascadeIds = [...parentCascadeIdSet];
-          forkedRebuilds.push({ entry: nextEntry, clonedStepsRaw });
-        }
-        data.conversations[c.convId] = nextEntry;
-        dirty = true;
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-17 17:19:56
-// Description: Isolate malformed conversation errors inside chunked rebuild loop,
-// run rebuildRecoveredParents on batch progress, and return pendingRebuildCount.
-// ============================================================================
-        } catch (err) {
-          console.error(
-            `[monitor_pane] skipping malformed conversation ${c.convId}: ${err?.message || err}`,
-          );
-          data.conversations[c.convId] = makeEmptyConvEntry(c, summariesMap);
-          dirty = true;
-        }
-      }
-
-      // Filter cloned steps to ONLY genuinely orphaned (deleted-parent or rewound-parent) steps.
-      for (const { entry, clonedStepsRaw } of forkedRebuilds) {
-        const orphanInheritedSteps = [];
-        for (const item of clonedStepsRaw) {
-          const originLower = item.originCascadeId.toLowerCase();
-          const parentCand = diskByLower.get(originLower);
-          if (parentCand) {
-            const parentOwnKeys = getOwnKeysForCandidate(parentCand);
-            const stepKey =
-              item.botId || `${originLower}:${item.step_index}:${item.createdAtMs ?? 0}`;
-            if (!parentOwnKeys.has(stepKey)) {
-              orphanInheritedSteps.push({ ...item, rewound: true });
-            }
-          } else {
-            orphanInheritedSteps.push({ ...item, rewound: false });
-          }
-        }
-        if (orphanInheritedSteps.length > 0) {
-          entry.orphanInheritedSteps = orphanInheritedSteps;
-        }
-      }
-    }
-
-    if (batch.length > 0 || diskTopologyChanged) {
-      rebuildRecoveredParents(diskByLower, summariesMap, threshold);
-    }
+    lastFullScanMs = nowMs;
+    lastDirSig = dirSig;
+    lastOnDiskCount = candidates.length;
+    lastPendingRebuildCount = pendingRebuildCount;
+    lastCandidatesById = new Map(candidates.map((c) => [c.convId, c]));
+    lastCandidatesByLower = diskByLower;
+    lastSummariesMap = summariesMap;
 
     return {
       candidates,
       onDiskCount: candidates.length,
-      pendingRebuildCount: Math.max(0, needRebuild.length - batch.length),
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-20 15:35:18
-// Description: Return read-only summariesMap from ledger.sync() so
-// summarizeGlobalAndRecent() reuses one cached map across all period rollups (A2).
-// ============================================================================
+      pendingRebuildCount,
       summariesMap,
-// ============================================================================
-// [MODIFIED END] 2026-11-20 15:35:18
-// ============================================================================
+      didFullScan: true,
     };
-// ============================================================================
-// [MODIFIED END] 2026-11-17 17:19:56
-// ============================================================================
   }
 
   function resyncFromDisk(options = {}) {
     data.version = LEDGER_SCHEMA_VERSION;
     data.conversations = {};
     runtimeOwnKeysCache.clear();
+    pendingRewindForkIds.clear();
+    lastFullScanMs = 0;
+    lastDirSig = '';
+    lastOnDiskCount = 0;
+    lastPendingRebuildCount = 0;
+    lastCandidatesById = new Map();
+    lastCandidatesByLower = new Map();
+    lastSummariesMap = null;
     dirty = true;
-    return sync(options);
+    version += 1;
+    return sync({ ...options, forceFullScan: true });
   }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:38:55
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-16 22:04:00
 // ============================================================================
@@ -6976,7 +7512,16 @@ export function createUsageLedger(initialData = null) {
     },
     markDirty: () => {
       dirty = true;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:38:55
+// Description: Increment ledger version on markDirty() and expose getVersion().
+// ============================================================================
+      version += 1;
     },
+    getVersion: () => version,
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:38:55
+// ============================================================================
     sync,
     resyncFromDisk,
   };
@@ -7522,12 +8067,18 @@ export function summarizeGlobalAndRecent(options = {}) {
   const todayDate = formatLocalDate(nowMs);
   const appDataDirs = discoverAppDataDirs(options);
 
-  const ledger = options.ledger || createUsageLedger();
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-17 17:19:56
 // Description: Forward chunked batching options to ledger.sync() and validate
 // date keys (>= 2000-01-01) when tracking earliestDate.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:38:55
+// Description: Forward fast incremental sync options into ledger.sync() and
+// memoize unchanged global rollups via WeakMap keyed on options.ledger.
+// ============================================================================
+  const hasExternalLedger = Boolean(options.ledger && typeof options.ledger === 'object');
+  const ledger = hasExternalLedger ? options.ledger : createUsageLedger();
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-20 15:35:18
 // Description: Capture summariesMap returned by ledger.sync() so
@@ -7545,10 +8096,47 @@ export function summarizeGlobalAndRecent(options = {}) {
     threshold: Number(effectivePrefs.longContextThreshold) || DEFAULT_PREFS.longContextThreshold,
     maxRebuildBatch: options.maxRebuildBatch,
     priorityConvId: options.priorityConvId,
+    nowMs,
+    fullScanIntervalMs: options.fullScanIntervalMs,
+    activeConvIds: options.activeConvIds,
+    forceFullScan: options.forceFullScan,
+    dbTimeoutMs: options.dbTimeoutMs,
   });
-  const summariesMap = syncedSummariesMap || readConversationSummariesMap(appDataDirs);
+
+  const runtimeCatalogSig = buildRuntimeCatalogSig(runtimeCatalog);
+  const buildSummaryKey = () =>
+    [
+      `e${parserCacheEpoch}`,
+      todayDate,
+      `lv${typeof ledger.getVersion === 'function' ? ledger.getVersion() : ''}`,
+      `p${pendingRebuildCount}`,
+      `d${onDiskCount}`,
+      `m${getMetadataStoreTag(options.metadataStore)}`,
+      `mn:${resolveModelNameMode(effectivePrefs)}`,
+      `cur:${effectivePrefs.currency === 'CNY' ? 'CNY' : 'USD'}`,
+      `fx:${Math.max(0.01, Number(effectivePrefs.cnyRate) || DEFAULT_PREFS.cnyRate)}`,
+      `plan:${typeof effectivePrefs.subscriptionPlan === 'string' && SUBSCRIPTION_CATALOG[effectivePrefs.subscriptionPlan] ? effectivePrefs.subscriptionPlan : 'auto'}`,
+      `csub:${Number.isFinite(Number(effectivePrefs.customSubscriptionMonthlyUsd)) ? Number(effectivePrefs.customSubscriptionMonthlyUsd) : ''}`,
+      `lct:${Number(effectivePrefs.longContextThreshold) || DEFAULT_PREFS.longContextThreshold}`,
+      `ovr:${canonicalJson(effectivePrefs.modelOverrides || {})}`,
+      `flat:${effectivePrefs.inputPer1M ?? ''}:${effectivePrefs.cachedPer1M ?? ''}:${effectivePrefs.outputPer1M ?? ''}:${effectivePrefs.longContextTier ?? ''}:${effectivePrefs.longInputMultiplier ?? ''}:${effectivePrefs.longOutputMultiplier ?? ''}`,
+      `cat:${runtimeCatalogSig}`,
+      `dirs:${appDataDirs.join('\0')}`,
+    ].join('|');
+
+  if (hasExternalLedger) {
+    const cachedSummary = globalSummaryCache.get(ledger);
+    if (cachedSummary && cachedSummary.key === buildSummaryKey()) {
+      return cachedSummary.value;
+    }
+  }
+
+  const summariesMap = syncedSummariesMap || readConversationSummariesMap(appDataDirs, options);
 // ============================================================================
 // [MODIFIED END] 2026-11-20 15:35:18
+// ============================================================================
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:38:55
 // ============================================================================
 
   const conversations = ledger.getData().conversations;
@@ -7811,7 +8399,12 @@ export function summarizeGlobalAndRecent(options = {}) {
 
   const etagParts = onDiskEntries.slice(0, 30).map(([id, c]) => `${id}:${c.cacheKey}`);
 
-  return {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:38:55
+// Description: Store finalized summary rollup in WeakMap globalSummaryCache keyed
+// by options.ledger using post-build ledger/metadata version state.
+// ============================================================================
+  const summaryResult = {
     todayDate,
     todayConversationsCount: todayPeriod.conversationsCount,
     todayInputTokens: todayPeriod.inputTokens,
@@ -7870,6 +8463,13 @@ export function summarizeGlobalAndRecent(options = {}) {
 // [MODIFIED END] 2026-11-17 17:19:56
 // ============================================================================
   };
+  if (hasExternalLedger) {
+    globalSummaryCache.set(ledger, { key: buildSummaryKey(), value: summaryResult });
+  }
+  return summaryResult;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:38:55
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-17 11:40:00
 // ============================================================================

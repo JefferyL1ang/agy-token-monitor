@@ -2428,7 +2428,14 @@ export function createPricingSyncManager({
 // Description: Invoke optional beforeNetworkSync hook prior to pricing network fetches.
 // ============================================================================
     try {
-      beforeNetworkSync?.();
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:45
+// Description: Await optional async beforeNetworkSync proxy refresh hook before pricing fetches.
+// ============================================================================
+      await beforeNetworkSync?.();
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:45
+// ============================================================================
     } catch {
       // Ignore pre-sync hook errors.
     }

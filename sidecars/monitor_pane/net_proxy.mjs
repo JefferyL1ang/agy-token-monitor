@@ -5,7 +5,14 @@
 // ============================================================================
 
 import http from 'node:http';
-import { execFileSync } from 'node:child_process';
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:35:42
+// Description: Import execFile alongside execFileSync for non-blocking async OS proxy probes.
+// ============================================================================
+import { execFile, execFileSync } from 'node:child_process';
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:35:42
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-18 15:28:51
 // Description: Import join from node:path for Windows System32 reg.exe fallback lookup.
@@ -30,6 +37,14 @@ export const DEFAULT_MAX_DISPATCHER_AGE_MS = 15 * 60 * 1000;
 // to distinguish transient OS/process failures from normal non-zero exits.
 // ============================================================================
 export const DEFAULT_OS_LOOKUP_TIMEOUT_MS = 4000;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:35:42
+// Description: Export default 30-second cooldown after transient OS proxy lookup failures.
+// ============================================================================
+export const DEFAULT_FAILED_LOOKUP_COOLDOWN_MS = 30_000;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:35:42
+// ============================================================================
 
 const TRANSIENT_LOOKUP_ERROR_CODES = new Set([
   'ETIMEDOUT',
@@ -377,6 +392,82 @@ export function parseWindowsUserEnvProxyOutput(stdout) {
 // Description: Add configurable lookupTimeoutMs (default 4000ms), detailed live OS
 // probe status, and transient lookup error propagation in resolveProxyConfig.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:35:42
+// Description: Add shared proxy result builders and non-blocking async OS/env
+// proxy lookup helpers (queryWindowsRegistryKeyAsync,
+// resolveLiveOsSystemProxyDetailedAsync, resolveWindowsUserEnvProxyDetailedAsync,
+// resolveProxyConfigAsync) using execFileImpl.
+// ============================================================================
+function resolveWindowsRegExeFallback(safeEnv) {
+  const systemRoot =
+    typeof safeEnv?.SystemRoot === 'string' && safeEnv.SystemRoot.trim()
+      ? safeEnv.SystemRoot.trim()
+      : 'C:\\Windows';
+  return join(systemRoot, 'System32', 'reg.exe');
+}
+
+function buildWinRegistryProxyResult(stdout, baseNoProxy) {
+  const parsed = parseWindowsRegProxyOutput(stdout);
+  if (parsed.enabled) {
+    return {
+      proxy: {
+        ...parsed,
+        noProxy: ensureLoopbackNoProxy(`${baseNoProxy},${parsed.noProxy}`),
+        source: 'win-registry',
+      },
+      failed: false,
+    };
+  }
+  return { proxy: null, failed: false };
+}
+
+function buildMacScutilProxyResult(stdout, baseNoProxy) {
+  const parsed = parseMacScutilProxyOutput(stdout);
+  if (parsed.enabled) {
+    return {
+      proxy: {
+        ...parsed,
+        noProxy: ensureLoopbackNoProxy(`${baseNoProxy},${parsed.noProxy}`),
+        source: 'mac-scutil',
+      },
+      failed: false,
+    };
+  }
+  return { proxy: null, failed: false };
+}
+
+function buildWinUserEnvProxyResult(stdout, baseNoProxy) {
+  const userEnvParsed = parseWindowsUserEnvProxyOutput(stdout);
+  if (userEnvParsed.enabled) {
+    return {
+      proxy: {
+        ...userEnvParsed,
+        noProxy: ensureLoopbackNoProxy(`${baseNoProxy},${userEnvParsed.noProxy}`),
+        source: 'win-user-env',
+      },
+      failed: false,
+    };
+  }
+  return { proxy: null, failed: false };
+}
+
+function execFilePromise(execFileImpl, file, args, options) {
+  return new Promise((resolve, reject) => {
+    try {
+      execFileImpl(file, args, options, (err, stdout) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve(typeof stdout === 'string' ? stdout : String(stdout ?? ''));
+      });
+    } catch (syncErr) {
+      reject(syncErr);
+    }
+  });
+}
+
 /**
  * Query a Windows registry key via reg.exe, retrying via System32\reg.exe on ENOENT.
  */
@@ -396,12 +487,37 @@ function queryWindowsRegistryKey(
     return execFileSyncImpl('reg.exe', ['query', regKeyPath], execOpts);
   } catch (err) {
     if (err?.code === 'ENOENT') {
-      const systemRoot =
-        typeof safeEnv?.SystemRoot === 'string' && safeEnv.SystemRoot.trim()
-          ? safeEnv.SystemRoot.trim()
-          : 'C:\\Windows';
       return execFileSyncImpl(
-        join(systemRoot, 'System32', 'reg.exe'),
+        resolveWindowsRegExeFallback(safeEnv),
+        ['query', regKeyPath],
+        execOpts,
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * Non-blocking async Windows registry query via execFileImpl, retrying via System32\reg.exe on ENOENT.
+ */
+async function queryWindowsRegistryKeyAsync(
+  execFileImpl,
+  regKeyPath,
+  safeEnv,
+  lookupTimeoutMs = DEFAULT_OS_LOOKUP_TIMEOUT_MS,
+) {
+  const execOpts = {
+    encoding: 'utf-8',
+    timeout: normalizeLookupTimeoutMs(lookupTimeoutMs),
+    windowsHide: true,
+  };
+  try {
+    return await execFilePromise(execFileImpl, 'reg.exe', ['query', regKeyPath], execOpts);
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return await execFilePromise(
+        execFileImpl,
+        resolveWindowsRegExeFallback(safeEnv),
         ['query', regKeyPath],
         execOpts,
       );
@@ -431,18 +547,7 @@ function resolveLiveOsSystemProxyDetailed({
         safeEnv,
         timeoutMs,
       );
-      const parsed = parseWindowsRegProxyOutput(stdout);
-      if (parsed.enabled) {
-        return {
-          proxy: {
-            ...parsed,
-            noProxy: ensureLoopbackNoProxy(`${baseNoProxy},${parsed.noProxy}`),
-            source: 'win-registry',
-          },
-          failed: false,
-        };
-      }
-      return { proxy: null, failed: false };
+      return buildWinRegistryProxyResult(stdout, baseNoProxy);
     } catch (err) {
       return { proxy: null, failed: isTransientLookupError(err) };
     }
@@ -455,18 +560,7 @@ function resolveLiveOsSystemProxyDetailed({
         timeout: timeoutMs,
         stdio: ['ignore', 'pipe', 'ignore'],
       });
-      const parsed = parseMacScutilProxyOutput(stdout);
-      if (parsed.enabled) {
-        return {
-          proxy: {
-            ...parsed,
-            noProxy: ensureLoopbackNoProxy(`${baseNoProxy},${parsed.noProxy}`),
-            source: 'mac-scutil',
-          },
-          failed: false,
-        };
-      }
-      return { proxy: null, failed: false };
+      return buildMacScutilProxyResult(stdout, baseNoProxy);
     } catch (err) {
       return { proxy: null, failed: isTransientLookupError(err) };
     }
@@ -474,6 +568,77 @@ function resolveLiveOsSystemProxyDetailed({
 
   return { proxy: null, failed: false };
 }
+
+/**
+ * Non-blocking async live OS-level system proxy resolver with transient failure detail.
+ */
+async function resolveLiveOsSystemProxyDetailedAsync({
+  env = process.env,
+  platform = process.platform,
+  execFileImpl = execFile,
+  lookupTimeoutMs = DEFAULT_OS_LOOKUP_TIMEOUT_MS,
+} = {}) {
+  const safeEnv = env || {};
+  const baseNoProxy = ensureLoopbackNoProxy(safeEnv.NO_PROXY || safeEnv.no_proxy || '');
+  const timeoutMs = normalizeLookupTimeoutMs(lookupTimeoutMs);
+
+  if (platform === 'win32') {
+    try {
+      const stdout = await queryWindowsRegistryKeyAsync(
+        execFileImpl,
+        'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings',
+        safeEnv,
+        timeoutMs,
+      );
+      return buildWinRegistryProxyResult(stdout, baseNoProxy);
+    } catch (err) {
+      return { proxy: null, failed: isTransientLookupError(err) };
+    }
+  }
+
+  if (platform === 'darwin') {
+    try {
+      const stdout = await execFilePromise(execFileImpl, '/usr/sbin/scutil', ['--proxy'], {
+        encoding: 'utf-8',
+        timeout: timeoutMs,
+        windowsHide: true,
+      });
+      return buildMacScutilProxyResult(stdout, baseNoProxy);
+    } catch (err) {
+      return { proxy: null, failed: isTransientLookupError(err) };
+    }
+  }
+
+  return { proxy: null, failed: false };
+}
+
+/**
+ * Non-blocking async Windows HKCU\Environment proxy resolver with transient failure detail.
+ */
+async function resolveWindowsUserEnvProxyDetailedAsync({
+  env = process.env,
+  execFileImpl = execFile,
+  lookupTimeoutMs = DEFAULT_OS_LOOKUP_TIMEOUT_MS,
+} = {}) {
+  const safeEnv = env || {};
+  const baseNoProxy = ensureLoopbackNoProxy(safeEnv.NO_PROXY || safeEnv.no_proxy || '');
+  const timeoutMs = normalizeLookupTimeoutMs(lookupTimeoutMs);
+
+  try {
+    const envStdout = await queryWindowsRegistryKeyAsync(
+      execFileImpl,
+      'HKCU\\Environment',
+      safeEnv,
+      timeoutMs,
+    );
+    return buildWinUserEnvProxyResult(envStdout, baseNoProxy);
+  } catch (err) {
+    return { proxy: null, failed: isTransientLookupError(err) };
+  }
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:35:42
+// ============================================================================
 
 /**
  * Resolve live OS-level system proxy settings (Windows Internet Settings or macOS scutil).
@@ -513,23 +678,11 @@ export function resolveLiveOsSystemProxy({
 // ============================================================================
 // [MODIFIED END] 2026-11-18 15:28:51
 // ============================================================================
-export function resolveProxyConfig({
-  env = process.env,
-  platform = process.platform,
-  execFileSyncImpl = execFileSync,
-  disableOsLookup = false,
 // ============================================================================
-// [MODIFIED BEGIN] 2026-11-19 11:47:54
-// Description: Accept optional lookupTimeoutMs in resolveProxyConfig.
+// [MODIFIED BEGIN] 2026-12-14 16:35:42
+// Description: Share env proxy resolution and add non-blocking resolveProxyConfigAsync().
 // ============================================================================
-  lookupTimeoutMs = DEFAULT_OS_LOOKUP_TIMEOUT_MS,
-// ============================================================================
-// [MODIFIED END] 2026-11-19 11:47:54
-// ============================================================================
-} = {}) {
-  const safeEnv = env || {};
-  const noProxy = ensureLoopbackNoProxy(safeEnv.NO_PROXY || safeEnv.no_proxy || '');
-
+function resolveEnvProxyConfig(safeEnv, noProxy) {
   const custom = normalizeHttpProxyUrl(safeEnv.AGY_TOKEN_MONITOR_PROXY || '');
   if (custom) {
     return {
@@ -556,6 +709,28 @@ export function resolveProxyConfig({
       noProxy,
     };
   }
+  return null;
+}
+
+export function resolveProxyConfig({
+  env = process.env,
+  platform = process.platform,
+  execFileSyncImpl = execFileSync,
+  disableOsLookup = false,
+// ============================================================================
+// [MODIFIED BEGIN] 2026-11-19 11:47:54
+// Description: Accept optional lookupTimeoutMs in resolveProxyConfig.
+// ============================================================================
+  lookupTimeoutMs = DEFAULT_OS_LOOKUP_TIMEOUT_MS,
+// ============================================================================
+// [MODIFIED END] 2026-11-19 11:47:54
+// ============================================================================
+} = {}) {
+  const safeEnv = env || {};
+  const noProxy = ensureLoopbackNoProxy(safeEnv.NO_PROXY || safeEnv.no_proxy || '');
+
+  const envResolved = resolveEnvProxyConfig(safeEnv, noProxy);
+  if (envResolved) return envResolved;
 
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-18 15:28:51
@@ -589,13 +764,9 @@ export function resolveProxyConfig({
           safeEnv,
           lookupTimeoutMs,
         );
-        const userEnvParsed = parseWindowsUserEnvProxyOutput(envStdout);
-        if (userEnvParsed.enabled) {
-          return {
-            ...userEnvParsed,
-            noProxy: ensureLoopbackNoProxy(`${noProxy},${userEnvParsed.noProxy}`),
-            source: 'win-user-env',
-          };
+        const userEnvResult = buildWinUserEnvProxyResult(envStdout, noProxy);
+        if (userEnvResult.proxy && userEnvResult.proxy.enabled) {
+          return userEnvResult.proxy;
         }
       } catch (err) {
         if (isTransientLookupError(err)) {
@@ -621,6 +792,65 @@ export function resolveProxyConfig({
 // ============================================================================
 }
 
+/**
+ * Non-blocking async variant of resolveProxyConfig() using execFileImpl.
+ */
+export async function resolveProxyConfigAsync({
+  env = process.env,
+  platform = process.platform,
+  execFileImpl = execFile,
+  disableOsLookup = false,
+  lookupTimeoutMs = DEFAULT_OS_LOOKUP_TIMEOUT_MS,
+} = {}) {
+  const safeEnv = env || {};
+  const noProxy = ensureLoopbackNoProxy(safeEnv.NO_PROXY || safeEnv.no_proxy || '');
+
+  const envResolved = resolveEnvProxyConfig(safeEnv, noProxy);
+  if (envResolved) return envResolved;
+
+  let osLookupFailed = false;
+  if (!disableOsLookup && safeEnv.DISABLE_SYSTEM_PROXY_LOOKUP !== '1') {
+    const liveOsResult = await resolveLiveOsSystemProxyDetailedAsync({
+      env: safeEnv,
+      platform,
+      execFileImpl,
+      lookupTimeoutMs,
+    });
+    if (liveOsResult.proxy && liveOsResult.proxy.enabled) {
+      return liveOsResult.proxy;
+    }
+    if (liveOsResult.failed) {
+      osLookupFailed = true;
+    }
+
+    if (platform === 'win32') {
+      const userEnvResult = await resolveWindowsUserEnvProxyDetailedAsync({
+        env: safeEnv,
+        execFileImpl,
+        lookupTimeoutMs,
+      });
+      if (userEnvResult.proxy && userEnvResult.proxy.enabled) {
+        return userEnvResult.proxy;
+      }
+      if (userEnvResult.failed) {
+        osLookupFailed = true;
+      }
+    }
+  }
+
+  return {
+    enabled: false,
+    source: 'direct',
+    httpProxy: '',
+    httpsProxy: '',
+    noProxy,
+    ...(osLookupFailed ? { lookupFailed: true } : {}),
+  };
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:35:42
+// ============================================================================
+
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-18 15:28:51
 // Description: Add readGlobalUndiciDispatcher helper and upgrade createSystemProxyManager
@@ -644,6 +874,11 @@ export function createSystemProxyManager(options = {}) {
     env = process.env,
     platform = process.platform,
     execFileSyncImpl = execFileSync,
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:35:42
+// Description: Accept execFileImpl and failedLookupCooldownMs (default 0) in createSystemProxyManager.
+// ============================================================================
+    execFileImpl = execFile,
     setGlobalProxyFn = http.setGlobalProxyFromEnv,
     nowFn = Date.now,
     cacheTtlMs = 300_000,
@@ -657,10 +892,23 @@ export function createSystemProxyManager(options = {}) {
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
 // ============================================================================
+    failedLookupCooldownMs = 0,
   } = options || {};
 
+  const effectiveFailedLookupCooldownMs =
+    Number.isFinite(Number(failedLookupCooldownMs)) && Number(failedLookupCooldownMs) > 0
+      ? Number(failedLookupCooldownMs)
+      : 0;
+
   let lastResolvedAtMs = null;
+  let lastFailedLookupAtMs = null;
   let lastAppliedAtMs = null;
+  let inFlightRefreshPromise = null;
+  let lookupEpoch = 0;
+  let disposed = false;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:35:42
+// ============================================================================
   let rebuildCount = 0;
   let activeSig = 'direct';
   let restoreFn = null;
@@ -753,49 +1001,49 @@ export function createSystemProxyManager(options = {}) {
     }
   }
 
-  function refresh(refreshOpts = {}) {
-    const { force = false, rebuild = false } = refreshOpts || {};
-    const ageExceeded = Boolean(
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:35:42
+// Description: Factor applyResolvedProxyResult/cooldown checks, implement deduplicated
+// non-blocking refreshAsync(), and guard async refreshes on dispose().
+// ============================================================================
+  function computeAgeExceeded() {
+    return Boolean(
       activeConfig.enabled &&
         lastAppliedAtMs !== null &&
         maxDispatcherAgeMs > 0 &&
         nowFn() - lastAppliedAtMs >= maxDispatcherAgeMs,
     );
-    if (
-      !force &&
-      !rebuild &&
-      !ageExceeded &&
-      lastResolvedAtMs !== null &&
-      nowFn() - lastResolvedAtMs < cacheTtlMs
-    ) {
-      return getStatus();
+  }
+
+  function shouldSkipLookup({ force, rebuild, ageExceeded }) {
+    if (force || rebuild || ageExceeded) return false;
+    if (lastResolvedAtMs !== null && nowFn() - lastResolvedAtMs < cacheTtlMs) {
+      return true;
     }
+    if (
+      effectiveFailedLookupCooldownMs > 0 &&
+      lastFailedLookupAtMs !== null &&
+      nowFn() - lastFailedLookupAtMs < effectiveFailedLookupCooldownMs
+    ) {
+      return true;
+    }
+    return false;
+  }
 
-// ============================================================================
-// [MODIFIED BEGIN] 2026-11-19 11:47:54
-// Description: Harden refresh() against transient OS proxy lookup failures
-// (anti-flap preservation of active proxy and no 5-min failure caching) and
-// propagate lookupTimeoutMs into resolveProxyConfig and recoverFromTransportFailure.
-// ============================================================================
-    const next = resolveProxyConfig({
-      env,
-      platform,
-      execFileSyncImpl,
-      disableOsLookup,
-      lookupTimeoutMs,
-    });
-
-    if (next.lookupFailed === true) {
+  function applyResolvedProxyResult(
+    next,
+    { force = false, rebuild = false, ageExceeded = false } = {},
+  ) {
+    if (next && next.lookupFailed === true) {
       lastResolvedAtMs = null;
-      if (activeConfig.enabled === true) {
-        if (force || rebuild || ageExceeded) {
-          applyProxyConfig(activeConfig, activeSig, true);
-        }
-        return getStatus();
+      lastFailedLookupAtMs = nowFn();
+      if (activeConfig.enabled === true && (force || rebuild || ageExceeded)) {
+        applyProxyConfig(activeConfig, activeSig, true);
       }
       return getStatus();
     }
 
+    lastFailedLookupAtMs = null;
     lastResolvedAtMs = nowFn();
     const nextSig = next.enabled ? `${next.httpProxy}|${next.httpsProxy}|${next.noProxy}` : 'direct';
     const sigChanged = nextSig !== activeSig;
@@ -814,7 +1062,70 @@ export function createSystemProxyManager(options = {}) {
     return getStatus();
   }
 
+  function refresh(refreshOpts = {}) {
+    if (disposed) return getStatus();
+    const { force = false, rebuild = false } = refreshOpts || {};
+    const ageExceeded = computeAgeExceeded();
+    if (shouldSkipLookup({ force, rebuild, ageExceeded })) {
+      return getStatus();
+    }
+
+// ============================================================================
+// [MODIFIED BEGIN] 2026-11-19 11:47:54
+// Description: Harden refresh() against transient OS proxy lookup failures
+// (anti-flap preservation of active proxy and no 5-min failure caching) and
+// propagate lookupTimeoutMs into resolveProxyConfig and recoverFromTransportFailure.
+// ============================================================================
+    lookupEpoch += 1;
+    const next = resolveProxyConfig({
+      env,
+      platform,
+      execFileSyncImpl,
+      disableOsLookup,
+      lookupTimeoutMs,
+    });
+    return applyResolvedProxyResult(next, { force, rebuild, ageExceeded });
+  }
+
+  async function refreshAsync(refreshOpts = {}) {
+    if (disposed) return getStatus();
+    const { force = false, rebuild = false } = refreshOpts || {};
+    const ageExceeded = computeAgeExceeded();
+    if (shouldSkipLookup({ force, rebuild, ageExceeded })) {
+      return getStatus();
+    }
+    if (!force && !rebuild && inFlightRefreshPromise) {
+      return inFlightRefreshPromise;
+    }
+
+    const startEpoch = ++lookupEpoch;
+    const p = (async () => {
+      const next = await resolveProxyConfigAsync({
+        env,
+        platform,
+        execFileImpl,
+        disableOsLookup,
+        lookupTimeoutMs,
+      });
+      if (disposed || startEpoch !== lookupEpoch) {
+        return getStatus();
+      }
+      return applyResolvedProxyResult(next, {
+        force,
+        rebuild,
+        ageExceeded: computeAgeExceeded(),
+      });
+    })().finally(() => {
+      if (inFlightRefreshPromise === p) {
+        inFlightRefreshPromise = null;
+      }
+    });
+    inFlightRefreshPromise = p;
+    return p;
+  }
+
   function recoverFromTransportFailure() {
+    if (disposed) return getStatus();
     // SECURITY INVARIANT: NEVER bypass an explicitly configured proxy to direct!
     if (
       activeConfig.source === 'env' &&
@@ -830,6 +1141,7 @@ export function createSystemProxyManager(options = {}) {
       if (liveOs && liveOs.enabled) {
         const liveSig = `${liveOs.httpProxy}|${liveOs.httpsProxy}|${liveOs.noProxy}`;
         if (liveSig !== activeSig) {
+          lastFailedLookupAtMs = null;
           lastResolvedAtMs = nowFn();
           applyProxyConfig(liveOs, liveSig, true);
           return getStatus();
@@ -847,8 +1159,12 @@ export function createSystemProxyManager(options = {}) {
   }
 
   function dispose() {
+    disposed = true;
+    lookupEpoch += 1;
+    inFlightRefreshPromise = null;
     clearActiveRestore();
     lastResolvedAtMs = null;
+    lastFailedLookupAtMs = null;
     lastAppliedAtMs = null;
     activeSig = 'direct';
     activeConfig = {
@@ -862,10 +1178,14 @@ export function createSystemProxyManager(options = {}) {
 
   return {
     refresh,
+    refreshAsync,
     recoverFromTransportFailure,
     getStatus,
     dispose,
   };
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:35:42
+// ============================================================================
 }
 // ============================================================================
 // [MODIFIED END] 2026-11-18 15:28:51

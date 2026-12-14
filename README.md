@@ -1,6 +1,6 @@
 # agy-token-monitor
 
-![Version](https://img.shields.io/badge/version-v0.5.4--beta-4285F4) ![Platform](https://img.shields.io/badge/Antigravity-Aux%20Pane-6366F1) ![Mode](https://img.shields.io/badge/mode-Read--Only-10B981)
+![Version](https://img.shields.io/badge/version-v0.5.5--beta-4285F4) ![Platform](https://img.shields.io/badge/Antigravity-Aux%20Pane-6366F1) ![Mode](https://img.shields.io/badge/mode-Read--Only-10B981)
 
 [English](#english) | [中文](#中文)
 
@@ -8,11 +8,17 @@
 
 ## English
 
-**agy-token-monitor** is a lightweight Token & Context monitor plugin built for **Antigravity** (`v0.5.4 beta`). It runs in the right-hand side panel with a low memory footprint, reading local session data in read-only mode without modifying any Antigravity databases, transcripts, or host settings.
+**agy-token-monitor** is a lightweight Token & Context monitor plugin built for **Antigravity** (`v0.5.5 beta`). It runs in the right-hand side panel with a low memory footprint, reading local session data in read-only mode without modifying any Antigravity databases, transcripts, or host settings.
 
 ### Changelog
 
-- **v0.5.4 Configurable Model Name Display Mode (Latest)**:
+- **v0.5.5 Large-History Responsiveness & Timeout Elimination (Latest)**:
+  - **Bounded Incremental Ledger Sync & WeakMap Rollup Cache**: Added an active-only fast path (`20s` full-scan cadence) inside `usage_ledger.json` synchronization (`LEDGER_SCHEMA_VERSION = 6`), raised the transcript parser LRU cache from `128` to `512` entries, and added `WeakMap` global summary memoization (`summarizeGlobalAndRecent`) keyed by ledger version, preferences, and model catalog, alongside cold-start `observedRawModels` seeding at startup and tighter `SNAPSHOT_SYNC_BATCH = 3` / `BG_LEDGER_BATCH = 4` (`180ms`) background pumping.
+  - **Rewind-Only Child Fork Tracking & Zero-Byte WAL Normalization**: Eliminated parent-update fork cascade storms so cached child forks are scheduled for rebuild only when a parent conversation actually rewinds (dropped step keys or reduced step count), and normalized empty `0`-byte `-wal` descriptors in cache keys and mtime checks to avoid redundant reparsing when SQLite checkpoints.
+  - **Fast 250ms SQLite Read-Only Fallback & Parent-Hint Scan Skip**: Lowered read-only SQLite `DatabaseSync` busy timeout from `2500ms` to `250ms` with graceful stale-cache fallback on transient `SQLITE_BUSY` locks (`parseTranscript` and `readConversationSummariesBundle`), and skipped full-disk `brain/` parent-hint scans on known top-level conversations (paired with a bounded 30s negative-hint cache).
+  - **Non-Blocking Async OS Proxy Detection with 30s Cooldown**: Moved startup and network-hook proxy resolution to non-blocking `refreshAsync()` (`net_proxy.mjs`), removed synchronous OS proxy probing from `/api/snapshot`, and added a `30s` failed-lookup cooldown (`failedLookupCooldownMs`) so unresponsive registry/proxy lookups never block the Node event loop.
+  - **Chunked Manual Ledger Resync, Polling Backoff & Cold-Start Notice**: Switched the Settings Resync Ledger button to chunked background rebuilding (`{ chunked: true }`) with live loaded/remaining progress feedback, added `1s -> 2s -> 4s -> 5s` exponential backoff on consecutive `/api/snapshot` errors, and replaced the initial red error prefix on the first `15s` cold-start timeout with a friendly cache-warming notice.
+- **v0.5.4 Configurable Model Name Display Mode**:
   - **Switch Between Canonical Names and Exact Routed Slugs**: Added a Model Name Display selector in Settings so you can choose between **Canonical Name (Default)** (such as `Gemini 4 Hydrogen` or `Claude Opus 5.5`) and **Exact Routed Slug** (such as `gemini-flash-worker-agy`, `gemini-4-hydrogen`, `claude-opus-5-5-high`, or `claude-opus-5-5-low`).
   - **Split Tab 1 & Tab 2 Model Tables with Identical Totals**: In Exact Routed Slug mode, both the Current Session and Usage Statistics model breakdown tables split into separate rows per routed slug while keeping canonical pricing, model color dots, token totals, and total costs mathematically identical (showing the canonical model family and rate in row tooltips).
   - **Synced Across Panel Surfaces While Keeping Canvas Clean**: Switching modes updates the top header model pill, subagent and Swarm worker rows, Side Questions rows, Usage Statistics recent sessions and model filter dropdown, Pixel Office click-to-inspect details card, and the checkout receipt primary model — while keeping the Pixel Office canvas mini-nameplates short and uncluttered.
@@ -85,14 +91,14 @@
   - Custom per-model price edits (`*`) and manual FX rate locks always take priority over auto-synced defaults, and clicking any row in the rate table loads that model for quick editing.
 - **Multi-Period Usage Analytics**:
   - Aggregates usage across **Today** (24-hour bars), **7 Days**, **30 Days**, and **All Time** with two-line KPI summaries (active days / archived sessions and daily average / output tokens) in horizontally scrollable, mouse-draggable trend charts with a compact left Y-axis and a unified canonical model breakdown table featuring the per-model **`Hit %` (`命中率`)** column right after `Cache` (with `Cache Read / Total Input (%)` hover tooltips) plus clickable **Total** / **Cost** sorting (with raw model slugs surfaced in row tooltips).
-  - Deduplicates forked, branched, and rewound conversations so inherited history is never double-counted, and automatically rebuilds historical model attribution and per-raw-model daily buckets via `usage_ledger.json` schema `v6` (supporting optional Exact Routed Slug table splitting in Settings with identical totals).
+  - Deduplicates forked, branched, and rewound conversations so inherited history is never double-counted, triggers child-fork rebuilds only on actual parent rewinds, normalizes `0`-byte `-wal` cache keys, falls back cleanly on `250ms` read-only SQLite lock waits, and maintains fast `20s` incremental active-only ledger sync plus `WeakMap` global summary caching via `usage_ledger.json` schema `v6` (supporting optional Exact Routed Slug table splitting in Settings with identical totals).
 - **Bilingual UI & Flexible Token Units**:
   - Switch between **English** and **Chinese** (`EN / 中`) in one click from the top bar.
   - Choose between `K / M / B`, `万 / 亿`, exact integers (`1,234,567`), or fixed `M` token units.
   - Live metric numbers and progress/trend bars update with zero-layout-shift transitions (inline-grid per-digit slot rolling for matching lengths, whole-value swaps on unit or digit-count changes, fixed-row cards with per-card memoization, respecting `prefers-reduced-motion` and snapping immediately when switching language or conversations).
 - **Automatic OS & Environment Proxy Support (High-CPU Anti-Flap Hardened)**:
   - Automatically detects HTTP/HTTPS proxies in priority order: `AGY_TOKEN_MONITOR_PROXY` -> `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` -> OS system proxy (Windows `Internet Settings` registry and macOS `scutil --proxy`) -> Windows `HKCU\Environment` user environment fallback (with `%SystemRoot%\System32\reg.exe` fallback on `ENOENT`).
-  - Uses a `4000ms` OS lookup timeout (`DEFAULT_OS_LOOKUP_TIMEOUT_MS`) and classifies transient process/lookup errors (`ETIMEDOUT`, `EAGAIN`, `ENOMEM`, `ENOBUFS`, `ENOENT`, killed/signal) separately from missing registry keys so `100%` CPU spikes never cache transient probe failures (`lastResolvedAtMs = null`) and never downgrade an already active working proxy to `direct` (rebuilding the pool on the active proxy instead).
+  - Uses a `4000ms` OS lookup timeout (`DEFAULT_OS_LOOKUP_TIMEOUT_MS`) with non-blocking async `refreshAsync()` on startup and network actions (never blocking `/api/snapshot`), enforces a `30s` failed-lookup cooldown (`DEFAULT_FAILED_LOOKUP_COOLDOWN_MS`), and classifies transient process/lookup errors (`ETIMEDOUT`, `EAGAIN`, `ENOMEM`, `ENOBUFS`, `ENOENT`, killed/signal) separately from missing registry keys so `100%` CPU spikes never cache transient probe failures (`lastResolvedAtMs = null`) and never downgrade an already active working proxy to `direct` (rebuilding the pool on the active proxy instead).
   - Safely ignores unsupported schemes such as `socks5://` without crashing `EnvHttpProxyAgent`, guarantees loopback addresses (`127.0.0.1`, `localhost`, `::1`) remain in `NO_PROXY`, caches valid detection for 5 minutes during snapshots, automatically rebuilds the HTTP proxy connection pool every 15 minutes, and performs a forced connection pool rebuild (draining/closing stale `undici` dispatchers) on manual pricing sync, update check, or update apply actions.
   - Recovers from transport/timeout failures by switching to a live OS proxy if an inherited environment proxy drifted, or rebuilding the current proxy pool — without ever bypassing an explicitly configured proxy to `direct`.
 - **In-Panel 3-Channel Release Check, Plain-Language Update Dialog & CDN Hot Update**:
@@ -105,7 +111,7 @@
 
 **Option 1 — Download Release Archive**
 
-Download `agy-token-monitor-v0.5.4.zip` from [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) and extract the `agy-token-monitor` folder into:
+Download `agy-token-monitor-v0.5.5.zip` from [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) and extract the `agy-token-monitor` folder into:
 - Windows: `%USERPROFILE%\.gemini\config\plugins\agy-token-monitor`
 - macOS / Linux: `~/.gemini/config/plugins/agy-token-monitor`
 
@@ -176,11 +182,17 @@ node --test tests/parser.test.mjs
 
 ## 中文
 
-**agy-token-monitor** 是一个面向 **Antigravity** 的轻量级 Token 与上下文监控插件（`v0.5.4 beta`）。它运行在右侧辅助面板中，内存占用低，仅以只读方式读取本地会话数据，不修改任何 Antigravity 数据库、聊天记录或全局配置。
+**agy-token-monitor** 是一个面向 **Antigravity** 的轻量级 Token 与上下文监控插件（`v0.5.5 beta`）。它运行在右侧辅助面板中，内存占用低，仅以只读方式读取本地会话数据，不修改任何 Antigravity 数据库、聊天记录或全局配置。
 
 ### 更新日志
 
-- **v0.5.4 模型名称显示模式切换（最新）**：
+- **v0.5.5 大历史冷启动提速与超时消除（最新）**：
+  - **有界增量账本同步与 WeakMap 全局汇总缓存**：在 `usage_ledger.json`（`LEDGER_SCHEMA_VERSION = 6`）同步中新增仅扫描活跃会话的快速路径（`20s` 周期全盘巡检），将会话解析缓存 `MAX_TRANSCRIPT_CACHE` 从 `128` 提升至 `512`，并为全局汇总（`summarizeGlobalAndRecent`）增加按账本版本、偏好与模型目录键控的 `WeakMap` 记忆化缓存；同时在启动时预置 `observedRawModels`，配合 `SNAPSHOT_SYNC_BATCH = 3` 与 `BG_LEDGER_BATCH = 4`（`180ms`）平稳后台渐进同步，消除首次与日常拉取卡顿。
+  - **仅回退重算子分支与零字节 WAL 统计归一化**：移除父会话更新时无差别扩散重建全部子分支的级联风暴，仅当父会话发生真实回退（已有步骤丢失或步数减少）时才调度重建受影响的子分支；并将空 `0` 字节 `-wal` 文件状态归一化为 `0:0`，避免 SQLite checkpoint 触发无效全量重算。
+  - **250ms 只读 SQLite 快速回退与顶层会话跳过全盘扫父引用**：将只读 SQLite `DatabaseSync` 忙等待超时从 `2500ms` 降至 `250ms`，遇到瞬时写入锁时优雅回退至既有缓存数据（保留摘要与支线标题）；已知顶层对话直接跳过 `brain/` 全盘父引用扫描，并引入带 30 秒有效期的有界负向缓存。
+  - **带 30 秒失败冷却的非阻塞异步系统代理探测**：将启动与同步/更新前的代理探测改为非阻塞 `refreshAsync()`（`net_proxy.mjs`），从 `/api/snapshot` 热路径彻底移除同步系统代理探测，并新增 `30s` 探测失败冷却期（`failedLookupCooldownMs`），防止系统代理查询慢卡死事件循环。
+  - **分块手动重建账本、轮询指数退避与冷启动友好提示**：设置中的「按磁盘重新同步账本」改为 `{ chunked: true }` 分块后台重建并展示已加载与排队进度；连续轮询异常时自动执行 `1s -> 2s -> 4s -> 5s` 指数退避；大历史首次冷启动若首个 `15s` 请求仍在预热，不再显示红色报错前缀，改为友好的本地历史缓存建立提示。
+- **v0.5.4 模型名称显示模式切换**：
   - **支持在笼统名称与具体路由型号间自由切换**：在设置抽屉新增「模型名称显示」选项，可在 **笼统名称 (默认)**（如 `Gemini 4 Hydrogen`、`Claude Opus 5.5`）与 **具体路由型号**（如 `gemini-flash-worker-agy`、`gemini-4-hydrogen`、`claude-opus-5-5-high`、`claude-opus-5-5-low`）之间一键切换。
   - **当前会话与用量统计双表按路由型号拆分且总额完全守恒**：切换为具体路由型号模式后，当前会话（Tab 1）与用量统计（Tab 2）的模型分布明细表均按真实路由型号独立分行展示，同时保持规范定价、模型色点、总 Token 数与总费用数学完全一致（行悬停提示展示所属规范模型家族与费率）。
   - **全界面联动同步且保持像素工位画布简洁**：切换显示模式后，顶部模型胶囊、子代理与 Swarm 节点列表、支线问题列表、历史会话列表及模型筛选下拉框、像素工位点击详情卡与结账收工票根主力模型均同步生效；像素工位画布上的猫咪短名牌保持精炼简洁不遮挡画面。
@@ -253,14 +265,14 @@ node --test tests/parser.test.mjs
   - 手动修改过的模型单价（带 `*` 标记）与手动固定汇率始终优先于自动同步值；展开下方费率表后可直接点击任意模型行切换编辑。
 - **多周期历史统计与分支去重**：
   - 支持查看 **今日**（24 小时分时）、**近 7 天**、**近 30 天** 与 **全部历史** 用量趋势，概览 KPI 采用双行摘要展示（含已归档会话数与日均/输出用量），柱状图左侧固定显示紧凑 Y 轴刻度并支持鼠标按住横向拖动与滚轮横滑；周期模型明细表同样按规范名称合并展示（悬停提示显示合并的原始 slug），内置分模型 **`命中率`（`Hit %`）** 列（位于 `缓存` 列右侧，悬停显示 `缓存读取 / 总输入 (%)`）并支持点击 **总计 / 费用** 列头排序。
-  - 自动识别分支（Fork）、并行对比及回退重生的会话，避免继承的历史步骤被重复计费；`usage_ledger.json`（`v6`）会在启动时自动无损重建历史模型归因与每日按原始路由型号分桶（支持在设置中切换为具体路由型号拆分明细表且总计完全一致）。
+  - 自动识别分支（Fork）、并行对比及回退重生的会话，避免继承的历史步骤被重复计费，且仅在父会话真正回退时按需重建子分支；对零字节 `-wal` 文件归一化、`250ms` 只读 SQLite 锁优雅回退、`20s` 活跃会话快速增量账本扫描与 `WeakMap` 全局汇总缓存全面优化响应速度，`usage_ledger.json`（`v6`）在启动时自动无损重建历史模型归因与每日按原始路由型号分桶（支持在设置中切换为具体路由型号拆分明细表且总计完全一致）。
 - **中英双语切换与多种 Token 单位**：
   - 顶部栏设置按钮旁支持一键切换 **中文 / 英文**（`EN / 中`）。
   - 支持 `K / M / B`、`万 / 亿`、精确整数（`1,234,567`）和固定 `M` 四种 Token 显示单位。
   - 指标数值与进度条、柱状图更新时采用零布局抖动平滑过渡（同位数采用内联网格逐位滚动，跨单位或位数变化时整值平滑替换，固定行高卡片配合按卡缓存避免无变化重绘；遵循系统 `prefers-reduced-motion` 设置，切换语言或会话时直接刷新）。
 - **系统与环境变量代理自动适配（高负载防抖加固）**：
   - 按优先级自动识别 HTTP/HTTPS 代理：`AGY_TOKEN_MONITOR_PROXY` → 标准环境变量（`HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`）→ 操作系统代理（Windows `Internet Settings` 注册表与 macOS `scutil --proxy`）→ Windows 用户环境变量注册表 `HKCU\Environment` 兜底（并在 `reg.exe` 缺失于 `PATH` 时回退至 `%SystemRoot%\System32\reg.exe`）。
-  - 系统代理探测超时提高至 `4000ms`（`DEFAULT_OS_LOOKUP_TIMEOUT_MS`），精确区分瞬态进程/超时错误（`ETIMEDOUT`、`EAGAIN`、`ENOMEM`、`ENOBUFS`、`ENOENT`、killed/signal）与正常的注册表项缺失；在 `100%` 高 CPU 满载场景下，瞬态探测失败不会锁入 5 分钟缓存（`lastResolvedAtMs = null`），且若当前已有可用代理则绝不降级为直连（仅基于现有代理重建连接池）。
+  - 系统代理探测采用非阻塞异步 `refreshAsync()`（`4000ms` 超时 `DEFAULT_OS_LOOKUP_TIMEOUT_MS`）与 `30s` 失败冷却（`DEFAULT_FAILED_LOOKUP_COOLDOWN_MS`），彻底从 `/api/snapshot` 热路径移除同步系统探测；精确区分瞬态进程/超时错误（`ETIMEDOUT`、`EAGAIN`、`ENOMEM`、`ENOBUFS`、`ENOENT`、killed/signal）与正常的注册表项缺失，在 `100%` 高 CPU 满载场景下，瞬态探测失败不会锁入 5 分钟缓存（`lastResolvedAtMs = null`），且若当前已有可用代理则绝不降级为直连（仅基于现有代理重建连接池）。
   - 安全忽略 `socks5://` 等不支持的代理协议以避免请求异常，自动确保 `127.0.0.1`、`localhost`、`::1` 留在 `NO_PROXY` 中；有效快照轮询每 5 分钟缓存一次代理状态，代理连接池每 15 分钟自动重建，手动同步价格、检查更新或执行更新时会强制重建连接池并优雅关闭旧连接池（drain/close）。
   - 当出现超时或网络传输失败且继承的环境变量代理与实时系统代理不一致（代理漂移）时，自动切换至实时系统代理或强制重建当前连接池，且严禁将显式配置的代理绕过为直连。
 - **内置三通道版本检测、通俗化更新弹窗与 CDN 更新**：
@@ -273,7 +285,7 @@ node --test tests/parser.test.mjs
 
 **方式一 — 下载 Release 压缩包**
 
-前往 [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) 下载 `agy-token-monitor-v0.5.4.zip`，将其中的 `agy-token-monitor` 文件夹解压至：
+前往 [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) 下载 `agy-token-monitor-v0.5.5.zip`，将其中的 `agy-token-monitor` 文件夹解压至：
 - Windows：`%USERPROFILE%\.gemini\config\plugins\agy-token-monitor`
 - macOS / Linux：`~/.gemini/config/plugins/agy-token-monitor`
 

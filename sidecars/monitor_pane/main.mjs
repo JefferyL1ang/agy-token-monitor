@@ -208,7 +208,14 @@ function readPluginVersion(rootDir) {
 // [MODIFIED BEGIN] 2026-11-24 09:55:01
 // Description: Bump fallback plugin version string to 0.5.4.
 // ============================================================================
-  return '0.5.4';
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Bump fallback plugin version string to 0.5.5.
+// ============================================================================
+  return '0.5.5';
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 09:55:01
 // ============================================================================
@@ -398,8 +405,16 @@ const MAX_TIMING_ENTRIES = 5000;
 // Description: Initialize systemProxy manager and resolve initial OS/env proxy
 // before pricingSync and releaseUpdater background requests run.
 // ============================================================================
-const systemProxy = createSystemProxyManager();
-systemProxy.refresh();
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Configure 30s failed-lookup cooldown and trigger non-blocking
+// async system proxy probe at startup without stalling initial HTTP boot.
+// ============================================================================
+const systemProxy = createSystemProxyManager({ failedLookupCooldownMs: 30_000 });
+void systemProxy.refreshAsync().catch(() => {});
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-18 10:23:20
 // ============================================================================
@@ -419,7 +434,14 @@ const pricingSync = createPricingSyncManager({
 // Description: Wire beforeNetworkSync hook so background and manual pricing
 // syncs refresh TTL-cached proxy state before issuing requests.
 // ============================================================================
-  beforeNetworkSync: () => systemProxy.refresh(),
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Wire non-blocking async proxy refresh into beforeNetworkSync.
+// ============================================================================
+  beforeNetworkSync: () => systemProxy.refreshAsync(),
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-18 15:28:03
 // ============================================================================
@@ -438,8 +460,15 @@ const releaseUpdater = createReleaseUpdater({
 // Description: Wire proxy refresh/rebuild, transport-failure recovery, and proxy
 // status diagnostics into releaseUpdater.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Wire non-blocking async proxy refresh into beforeNetworkCheck.
+// ============================================================================
   beforeNetworkCheck: ({ manual } = {}) =>
-    systemProxy.refresh(manual ? { force: true, rebuild: true } : {}),
+    systemProxy.refreshAsync(manual ? { force: true, rebuild: true } : {}),
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
   onTransportFailure: () => systemProxy.recoverFromTransportFailure(),
   getProxyStatus: () => systemProxy.getStatus(),
 // ============================================================================
@@ -831,6 +860,30 @@ const state = {
   prefs: loadedState.prefs,
 };
 const usageLedger = createUsageLedger(loadLedgerInitial());
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Pre-seed observedRawModels from persisted usageLedger entries at
+// startup to prevent cold-start double recomputation on first /api/snapshot.
+// ============================================================================
+const addSeededObservedModel = (rawName) => {
+  if (typeof rawName !== 'string' || !rawName.trim()) return;
+  const nm = normalizeModelId(rawName.trim());
+  if (nm && !/^(?:auto|unknown|none)$/i.test(nm)) {
+    observedRawModels.add(nm);
+  }
+};
+for (const conv of Object.values(usageLedger.getData()?.conversations || {})) {
+  if (!conv || typeof conv !== 'object') continue;
+  addSeededObservedModel(conv.activeModel);
+  for (const dayObj of Object.values(conv.days || {})) {
+    for (const rawModelName of Object.keys(dayObj?.byModel || {})) {
+      addSeededObservedModel(rawModelName);
+    }
+  }
+}
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 let prefsVersion = 1;
 let stateDirty = false;
 let lastSavedMs = 0;
@@ -1254,11 +1307,24 @@ function pollWatchedTranscripts() {
     const tStat = statSig(paths.transcriptPath);
     if (dbStat.size < 0 && tStat.size < 0) continue;
 
-    const statKey = `${dbStat.mtimeMs}:${dbStat.size}|${walStat.mtimeMs}:${walStat.size}|${tStat.mtimeMs}:${tStat.size}`;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Normalize 0-byte -wal files in pollWatchedTranscripts statKey
+// and latestMtimeMs so empty WAL mtime churn does not retrigger transcript parsing.
+// ============================================================================
+    const walSig = walStat.size > 0 ? `${walStat.mtimeMs}:${walStat.size}` : '0:0';
+    const statKey = `${dbStat.mtimeMs}:${dbStat.size}|${walSig}|${tStat.mtimeMs}:${tStat.size}`;
     if (watcherLastStat.get(convId) === statKey) continue;
     watcherLastStat.set(convId, statKey);
 
-    const latestMtimeMs = Math.max(dbStat.mtimeMs, walStat.mtimeMs, tStat.mtimeMs);
+    const latestMtimeMs = Math.max(
+      dbStat.mtimeMs,
+      walStat.size > 0 ? walStat.mtimeMs : 0,
+      tStat.mtimeMs,
+    );
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
     const parsed = parseTranscript(convId, paths);
     if (!parsed || parsed.steps.length === 0) continue;
 
@@ -1400,8 +1466,18 @@ const codeReloadTimer = !isStandalone
 // resilient (<200ms cold-start batching, global recent fallback, and try/catch
 // error isolation for analyzeConversation and top-level snapshot handling).
 // ============================================================================
-const SNAPSHOT_SYNC_BATCH = 25;
-const BG_LEDGER_BATCH = 25;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Bound snapshot/background ledger sync batch sizes, yield interval
+// (180ms), and full-disk scan interval (20s) to prevent event-loop stalls.
+// ============================================================================
+const SNAPSHOT_SYNC_BATCH = 3;
+const BG_LEDGER_BATCH = 4;
+const BG_LEDGER_INTERVAL_MS = 180;
+const FULL_LEDGER_SCAN_INTERVAL_MS = 20_000;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-20 15:39:50
 // Description: Throttle periodic streaming usage_ledger.json flushes to 8s
@@ -1423,7 +1499,12 @@ function scheduleBackgroundLedgerPump() {
       const res = usageLedger.sync({
         threshold: state.prefs.longContextThreshold,
         timingStore,
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Pass activeConvIds and schedule background ledger pump with BG_LEDGER_INTERVAL_MS.
+// ============================================================================
         maxRebuildBatch: BG_LEDGER_BATCH,
+        activeConvIds: [...watchedConvIds],
       });
       if (res.pendingRebuildCount > 0) {
 // ============================================================================
@@ -1445,7 +1526,10 @@ function scheduleBackgroundLedgerPump() {
     } catch (err) {
       console.error('[monitor_pane] background ledger sync failed:', err?.message || err);
     }
-  }, 15);
+  }, BG_LEDGER_INTERVAL_MS);
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 }
 
 app.api(
@@ -1464,6 +1548,14 @@ app.api(
       }
 
       const prelimTargetConv = requestedConv || boundConversationId;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Pass activeConvIds and fullScanIntervalMs to summarizeGlobalAndRecent
+// for fast active-only snapshot sync.
+// ============================================================================
+      const activeConvIds = [
+        ...new Set([...watchedConvIds, ...(prelimTargetConv ? [prelimTargetConv] : [])]),
+      ];
       let runtimeCatalog = pricingSync.getRuntimeCatalog([...observedRawModels]);
 
       let globalRaw = summarizeGlobalAndRecent({
@@ -1474,7 +1566,12 @@ app.api(
         runtimeCatalog,
         maxRebuildBatch: SNAPSHOT_SYNC_BATCH,
         priorityConvId: prelimTargetConv,
+        fullScanIntervalMs: FULL_LEDGER_SCAN_INTERVAL_MS,
+        activeConvIds,
       });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 
       if (globalRaw.ledgerSync?.syncing) {
         scheduleBackgroundLedgerPump();
@@ -1556,15 +1653,25 @@ app.api(
         const nextCatalog = pricingSync.getRuntimeCatalog([...observedRawModels]);
         if (nextCatalog.length !== runtimeCatalog.length) {
           runtimeCatalog = nextCatalog;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Bound catalog-change snapshot fallback rebuild batch to 1 and
+// reuse activeConvIds + fullScanIntervalMs.
+// ============================================================================
           globalRaw = summarizeGlobalAndRecent({
             prefs: state.prefs,
             timingStore,
             metadataStore,
             ledger: usageLedger,
             runtimeCatalog,
-            maxRebuildBatch: SNAPSHOT_SYNC_BATCH,
+            maxRebuildBatch: 1,
             priorityConvId: targetConv,
+            fullScanIntervalMs: FULL_LEDGER_SCAN_INTERVAL_MS,
+            activeConvIds,
           });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
           if (globalRaw.ledgerSync?.syncing) {
             scheduleBackgroundLedgerPump();
           }
@@ -1598,12 +1705,13 @@ app.api(
       }
 
 // ============================================================================
-// [MODIFIED BEGIN] 2026-11-18 10:23:20
-// Description: Refresh TTL-cached system proxy settings before daily sync and update checks.
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Remove synchronous proxy refresh from /api/snapshot; network
+// managers refresh proxy state asynchronously before outbound fetches.
 // ============================================================================
-      systemProxy.refresh();
+// (Proxy refresh moved off hot /api/snapshot path into async beforeNetwork* hooks.)
 // ============================================================================
-// [MODIFIED END] 2026-11-18 10:23:20
+// [MODIFIED END] 2026-12-14 16:37:15
 // ============================================================================
 
       pricingSync.maybeTriggerDailySync([...observedRawModels], () => {
@@ -1766,7 +1874,18 @@ app.api(
 // Description: Force-refresh and rebuild system proxy pool before manual pricing
 // sync and include proxyStatus in response.
 // ============================================================================
-    systemProxy.refresh({ force: true, rebuild: true });
+    try {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Await non-blocking forced proxy refresh before manual pricing sync.
+// ============================================================================
+      await systemProxy.refreshAsync({ force: true, rebuild: true });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
+    } catch {
+      // Ignore proxy refresh failure prior to pricing sync.
+    }
 // ============================================================================
 // [MODIFIED END] 2026-11-18 15:28:03
 // ============================================================================
@@ -1845,7 +1964,14 @@ app.api(
 // Description: Force-refresh and rebuild system proxy pool at start of hot-update
 // apply and include proxyStatus across all success and error responses.
 // ============================================================================
-    systemProxy.refresh({ force: true, rebuild: true });
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Await non-blocking forced proxy refresh before hot-update apply.
+// ============================================================================
+    await systemProxy.refreshAsync({ force: true, rebuild: true });
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
     hotUpdateInProgress = true;
     try {
       const res = await releaseUpdater.applyLatestUpdate();
@@ -1940,26 +2066,67 @@ app.api(
 // and override /_sidecar/get-conversation-metadata after app.run() so preload.js
 // resolves projectId without blocking execFileSync.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:37:15
+// Description: Support chunked background-pumped /api/resync-ledger mode and
+// non-blocking yielded full resync loop for backward compatibility.
+// ============================================================================
 app.api(
   '/api/resync-ledger',
-  () => {
+  async (data) => {
     if (bgLedgerTimer) {
       clearTimeout(bgLedgerTimer);
       bgLedgerTimer = null;
     }
-    usageLedger.resyncFromDisk({
+    if (data?.chunked === true) {
+      const res = usageLedger.resyncFromDisk({
+        threshold: state.prefs.longContextThreshold,
+        timingStore,
+        maxRebuildBatch: SNAPSHOT_SYNC_BATCH,
+      });
+      persistLedgerNow();
+      prefsVersion += 1;
+      if (res.pendingRebuildCount > 0) {
+        scheduleBackgroundLedgerPump();
+      }
+      return {
+        ok: true,
+        syncing: res.pendingRebuildCount > 0,
+        pendingCount: res.pendingRebuildCount,
+        onDiskCount: res.onDiskCount,
+        conversationsCount: Object.keys(usageLedger.getData().conversations).length,
+      };
+    }
+
+    let res = usageLedger.resyncFromDisk({
       threshold: state.prefs.longContextThreshold,
       timingStore,
+      maxRebuildBatch: BG_LEDGER_BATCH,
     });
+    while (res.pendingRebuildCount > 0 && !isShuttingDown) {
+      await new Promise((r) => setImmediate(r));
+      if (isShuttingDown) break;
+      res = usageLedger.sync({
+        threshold: state.prefs.longContextThreshold,
+        timingStore,
+        maxRebuildBatch: BG_LEDGER_BATCH,
+      });
+    }
     persistLedgerNow();
     prefsVersion += 1;
     return {
       ok: true,
+      syncing: false,
+      pendingCount: 0,
+      onDiskCount: res.onDiskCount,
       conversationsCount: Object.keys(usageLedger.getData().conversations).length,
     };
   },
   'POST',
 );
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:37:15
+// ============================================================================
 
 function shutdown() {
   isShuttingDown = true;

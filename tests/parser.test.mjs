@@ -4488,12 +4488,20 @@ test('standalone HTTP E2E cold-start chunked sync, corrupt DB resilience, and fa
     assert.equal(snap.unchanged, false);
     assert.equal(typeof snap.global?.ledgerSync?.syncing, 'boolean');
     assert.equal(snap.global.ledgerSync.syncing, true);
-    assert.equal(snap.global.ledgerSync.pendingCount, 6);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Update cold-start chunked ledger expectation for v0.5.5
+// SNAPSHOT_SYNC_BATCH = 3 (31 - 3 = 28 pending) and BG_LEDGER_INTERVAL_MS = 180ms convergence budget.
+// ============================================================================
+    assert.equal(snap.global.ledgerSync.pendingCount, 28);
     assert.equal(snap.global.ledgerSync.onDiskCount, 31);
     assert.equal(snap.current?.conversationId, latestConvId);
 
     // Background ledger pump should finish syncing all 31 conversations cleanly without HTTP 500
-    for (let attempt = 0; attempt < 40 && snap.global?.ledgerSync?.syncing; attempt++) {
+    for (let attempt = 0; attempt < 80 && snap.global?.ledgerSync?.syncing; attempt++) {
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
       await new Promise((r) => setTimeout(r, 50));
       const pollRes = await fetch(`${base}/api/snapshot`);
       assert.equal(pollRes.status, 200);
@@ -6188,11 +6196,18 @@ test('v0.2.6 slot-roll motion, child badge, DOM/I18N safety, and private maintai
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump current manifest version assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-  // Manifests bumped to 0.5.4 without comment corruption
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump current manifest version assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+  // Manifests bumped to 0.5.5 without comment corruption
   const pluginJson = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf-8'));
   const packageJson = JSON.parse(readFileSync(join(paneDir, 'package.json'), 'utf-8'));
-  assert.equal(pluginJson.version, '0.5.4');
-  assert.equal(packageJson.version, '0.5.4');
+  assert.equal(pluginJson.version, '0.5.5');
+  assert.equal(packageJson.version, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -6495,18 +6510,25 @@ test('v0.2.7 Zero-Layout-Shift (CLS = 0) CSS, app.js memoization, sparkline key,
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump current manifest, fallback version (main.mjs, release_updater.mjs, app.js), and documentation assertions from 0.5.3 to 0.5.4.
 // ============================================================================
-  // Version & docs consistency for current v0.5.4 release
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump current manifest, fallback version (main.mjs, release_updater.mjs, app.js), and documentation assertions from 0.5.4 to 0.5.5.
+// ============================================================================
+  // Version & docs consistency for current v0.5.5 release
   const pluginJson = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf-8'));
   const packageJson = JSON.parse(readFileSync(join(paneDir, 'package.json'), 'utf-8'));
-  assert.equal(pluginJson.version, '0.5.4');
-  assert.equal(packageJson.version, '0.5.4');
-  assert.equal(pluginJson.description.includes('v0.5.4 beta'), true);
-  assert.equal(packageJson.description.includes('v0.5.4 beta'), true);
-  assert.equal(mainSource.includes("return '0.5.4'"), true);
-  assert.equal(releaseUpdaterSource.includes(": '0.5.4'"), true);
-  assert.equal(appSource.includes("'0.5.4'"), true);
-  assert.equal(skillMd.includes('# Token Monitor (v0.5.4 Beta)'), true);
-  assert.equal(readmeMd.includes('agy-token-monitor-v0.5.4.zip'), true);
+  assert.equal(pluginJson.version, '0.5.5');
+  assert.equal(packageJson.version, '0.5.5');
+  assert.equal(pluginJson.description.includes('v0.5.5 beta'), true);
+  assert.equal(packageJson.description.includes('v0.5.5 beta'), true);
+  assert.equal(mainSource.includes("return '0.5.5'"), true);
+  assert.equal(releaseUpdaterSource.includes(": '0.5.5'"), true);
+  assert.equal(appSource.includes("'0.5.5'"), true);
+  assert.equal(skillMd.includes('# Token Monitor (v0.5.5 Beta)'), true);
+  assert.equal(readmeMd.includes('agy-token-monitor-v0.5.5.zip'), true);
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -7579,7 +7601,14 @@ test('v0.2.8 createSystemProxyManager lifecycle, TTL cache, restore-before-set o
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Update standalone /api/snapshot appVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-    assert.equal(snap.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Update standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+    assert.equal(snap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -8155,7 +8184,24 @@ test('v0.2.8 toast tones, I18N update error parity, static hygiene, SQLite invar
   }
 
   // SQLite read-only invariant and strict JSON manifest validation
-  assert.match(parserSource, /new\s+DatabaseSync\([^)]*\{\s*readOnly:\s*true\s*,\s*timeout:\s*2500\s*\}/);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Update SQLite read-only invariant check for v0.5.5
+// SQLITE_READONLY_TIMEOUT_MS = 250 and resolveDbTimeoutMs(options) across all DatabaseSync opens.
+// ============================================================================
+  assert.match(parserSource, /export\s+const\s+SQLITE_READONLY_TIMEOUT_MS\s*=\s*250\b/);
+  assert.match(
+    parserSource,
+    /new\s+DatabaseSync\([^)]*\{\s*readOnly:\s*true\s*,\s*timeout:\s*resolvedTimeoutMs\s*\}/,
+  );
+  const dbOpenMatches = [...parserSource.matchAll(/new\s+DatabaseSync\(([^)]+)\)/g)];
+  assert.ok(dbOpenMatches.length >= 2, 'parser.mjs should open SQLite via DatabaseSync');
+  for (const m of dbOpenMatches) {
+    assert.match(m[1], /\breadOnly\s*:\s*true\b/, `Every DatabaseSync in parser.mjs must stay readOnly: true: ${m[0]}`);
+  }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
   const pluginJson = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf-8'));
   const packageJson = JSON.parse(readFileSync(join(paneDir, 'package.json'), 'utf-8'));
   const sidecarJson = JSON.parse(readFileSync(join(paneDir, 'sidecar.json'), 'utf-8'));
@@ -8203,8 +8249,15 @@ test('v0.2.8 toast tones, I18N update error parity, static hygiene, SQLite invar
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump current manifest version assertions in v0.2.8 hygiene test from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(pluginJson.version, '0.5.4');
-  assert.equal(packageJson.version, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump current manifest version assertions in v0.2.8 hygiene test from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(pluginJson.version, '0.5.5');
+  assert.equal(packageJson.version, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -8491,7 +8544,14 @@ test('v0.2.8 headless Node VM behavioral tests: formatUpdateErrorMessage, showTo
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Update getCurrentAppVersion fallback assertion in v0.2.8 VM test from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Update getCurrentAppVersion fallback assertion in v0.2.8 VM test from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -10048,7 +10108,14 @@ test('v0.2.9 frontend static hygiene, CSS/HTML contracts, I18N parity, banned-te
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump createReleaseUpdater default currentVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(defaultUpdater.getPublicStatus().currentVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump createReleaseUpdater default currentVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(defaultUpdater.getPublicStatus().currentVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -11664,7 +11731,14 @@ test('v0.3.0 live TCP CONNECT proxy half-open blackhole E2E recovery + release_u
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump standalone /api/snapshot appVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-      assert.equal(snap.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+      assert.equal(snap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -11743,7 +11817,14 @@ test('v0.3.0 live TCP CONNECT proxy half-open blackhole E2E recovery + release_u
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump standalone /api/check-update appVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-      assert.equal(checkBody.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump standalone /api/check-update appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+      assert.equal(checkBody.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -12085,7 +12166,14 @@ test('v0.3.0 headless Node VM Settings tooltip proxy diagnostics and static I18N
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump getCurrentAppVersion fallback assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -12730,7 +12818,14 @@ test('v0.3.2 constant 43-char SHA-256 base64url /api/snapshot etag prevents HTTP
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Update v0.3.2 ETag test standalone appVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-      assert.equal(snap.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Update v0.3.2 ETag test standalone appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+      assert.equal(snap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -13636,7 +13731,14 @@ test('v0.4.0 backend DEFAULT_PREFS.pixelOfficeCollapsed, child activeToolLabel, 
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump v0.4.0 backend standalone /api/snapshot appVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-      assert.equal(initialSnap.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.4.0 backend standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+      assert.equal(initialSnap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -14503,7 +14605,14 @@ test('v0.4.0 update modal nested markdown & section filtering, Pixel Office VM i
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump v0.4.0 VM getCurrentAppVersion fallback assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.4.0 VM getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -18030,7 +18139,14 @@ test('v0.4.1 headless VM Side Questions card (Top-5 fold, one-click open stopPro
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump v0.4.1 VM getCurrentAppVersion fallback assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.4.1 VM getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -18593,8 +18709,15 @@ test('v0.4.1 headless VM Side Questions card (Top-5 fold, one-click open stopPro
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump manifest version assertions in v0.4.1 static hygiene block from 0.5.3 to 0.5.4.
 // ============================================================================
-  assert.equal(JSON.parse(pluginJsonRaw).version, '0.5.4');
-  assert.equal(JSON.parse(packageJsonRaw).version, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump manifest version assertions in v0.4.1 static hygiene block from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(JSON.parse(pluginJsonRaw).version, '0.5.5');
+  assert.equal(JSON.parse(packageJsonRaw).version, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -20439,7 +20562,14 @@ test('v0.5.3 backend COLLAPSIBLE_CARD_IDS, DEFAULT_PREFS.collapsedCards, sanitiz
 // [MODIFIED BEGIN] 2026-11-24 10:06:24
 // Description: Bump v0.5.3 backend standalone /api/snapshot appVersion assertion from 0.5.3 to 0.5.4.
 // ============================================================================
-      assert.equal(legacySnap.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.5.3 backend standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+      assert.equal(legacySnap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:06:24
 // ============================================================================
@@ -21831,7 +21961,14 @@ test('v0.5.4 backend VALID_MODEL_NAME_MODES, DEFAULT_PREFS.modelNameMode, /api/p
       const snapCanon = await (
         await fetch(`${base1}/api/snapshot?conv=${encodeURIComponent(convId)}`)
       ).json();
-      assert.equal(snapCanon.appVersion, '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.5.4 backend standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+      assert.equal(snapCanon.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
       assert.equal(snapCanon.prefs.modelNameMode, 'canonical');
       assert.deepEqual(
         snapCanon.current.totals.byModel.map((r) => r.model).sort(),
@@ -23496,7 +23633,14 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
       etag: `etag-v054-${snapRev++}-${mode}`,
       serverTimeMs: now,
       boundConversationId: 'conv-v054-main',
-      appVersion: '0.5.4',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.5.4 frontend VM mock appVersion and fallback version assertion to 0.5.5.
+// ============================================================================
+      appVersion: '0.5.5',
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
       pricingCatalog: buildEffectivePricingCatalog(serverPrefs, MODEL_PRICING_CATALOG),
       prefs: {
         ...serverPrefs,
@@ -23766,7 +23910,14 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   vm.runInContext(controlledAppSrc, sandbox);
   const api = sandbox.__tmV054;
   assert.ok(api, 'VM must expose __tmV054');
-  assert.equal(api.getCurrentAppVersion(), '0.5.4');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:50:43
+// Description: Bump v0.5.4 frontend VM getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
+// ============================================================================
+  assert.equal(api.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:50:43
+// ============================================================================
 
   // Boot & initial canonical render
   api.init();

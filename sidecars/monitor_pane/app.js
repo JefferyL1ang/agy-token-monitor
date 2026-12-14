@@ -21,6 +21,14 @@
 // ============================================================================
 // [MODIFIED END] 2026-11-17 17:18:17
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Add POLL_BACKOFF_MAX_MS cap (5000ms) for serial polling error backoff.
+// ============================================================================
+  const POLL_BACKOFF_MAX_MS = 5000;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
 
   const apiFetch = (...args) => (window.sidecar?.fetch || fetch)(...args);
   const boundConvId = window.sidecar?.conversationId || '';
@@ -144,6 +152,14 @@
     lastStopwatchText: '',
     toastTimer: null,
     lastError: '',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Track consecutivePollErrors for polling exponential backoff and first-timeout cold-start notice.
+// ============================================================================
+    consecutivePollErrors: 0,
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
     // v1.1 settings & multi-period state
     selectedProfileId: 'auto',
     draftModelOverrides: {},
@@ -375,6 +391,14 @@
       'common.backendTimeout': '后台响应超时 (15s)',
 // ============================================================================
 // [MODIFIED END] 2026-11-17 17:18:17
+// ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Add friendly cold-start local cache warming notice (zh).
+// ============================================================================
+      'common.coldStartWarming': '正在建立本地历史缓存，首次加载大历史可能需要几秒，将自动重试…',
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
 // ============================================================================
       'common.relSec': '{n}s 前',
       'common.relMin': '{n}m 前',
@@ -691,6 +715,14 @@
       'settings.resyncArmed': '再次点击确认按磁盘重建',
       'settings.resyncSyncing': '正在同步磁盘日志…',
       'settings.resyncDone': '已同步 {count} 个磁盘会话',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Add chunked background ledger rebuild started notice (zh).
+// ============================================================================
+      'settings.resyncStarted': '已开始后台重建账本（已加载 {count} 个，剩余 {pending} 个排队中）',
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
       'settings.resyncFailed': '同步失败: {msg}',
       'settings.cancel': '收起',
       'settings.save': '保存设置',
@@ -1009,6 +1041,14 @@
 // ============================================================================
 // [MODIFIED END] 2026-11-17 17:18:17
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Add friendly cold-start local cache warming notice (en).
+// ============================================================================
+      'common.coldStartWarming': 'Warming local history cache — first load on large histories may take a few seconds, retrying automatically…',
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
       'common.relSec': '{n}s ago',
       'common.relMin': '{n}m ago',
       'common.relHour': '{n}h ago',
@@ -1310,6 +1350,14 @@
       'settings.resyncArmed': 'Click Again to Confirm',
       'settings.resyncSyncing': 'Syncing disk logs…',
       'settings.resyncDone': 'Synced {count} disk conversations',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Add chunked background ledger rebuild started notice (en).
+// ============================================================================
+      'settings.resyncStarted': 'Background ledger rebuild started ({count} loaded, {pending} remaining)',
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
       'settings.resyncFailed': 'Sync failed: {msg}',
       'settings.cancel': 'Close',
       'settings.save': 'Save',
@@ -3716,18 +3764,31 @@
     feedback.textContent = t('settings.resyncSyncing');
     feedback.className = 'settings-feedback';
     try {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Send chunked:true on manual ledger resync and display background rebuild progress feedback when syncing is true.
+// ============================================================================
       const res = await apiFetch('/api/resync-ledger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+        body: JSON.stringify({ chunked: true }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!data?.ok) throw new Error(data?.error || t('settings.saveFailedDefault'));
       lastEtag = '';
-      feedback.textContent = t('settings.resyncDone', { count: fmtInt(data.conversationsCount) });
+      feedback.textContent =
+        data.syncing === true
+          ? t('settings.resyncStarted', {
+              count: fmtInt(data.conversationsCount || 0),
+              pending: fmtInt(data.pendingCount || 0),
+            })
+          : t('settings.resyncDone', { count: fmtInt(data.conversationsCount || 0) });
       feedback.className = 'settings-feedback is-ok';
       await pollSnapshot(true);
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
     } catch (err) {
       feedback.textContent = t('settings.resyncFailed', { msg: err.message });
       feedback.className = 'settings-feedback is-error';
@@ -3985,12 +4046,19 @@
 // [MODIFIED BEGIN] 2026-11-24 09:52:03
 // Description: Bump fallback app version from 0.5.3 to 0.5.4.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Bump fallback app version from 0.5.4 to 0.5.5.
+// ============================================================================
     const raw =
       state.snapshot?.appVersion ||
       state.snapshot?.updateStatus?.currentVersion ||
       state.activeUpdateStatus?.currentVersion ||
-      '0.5.4';
-    return String(raw).trim().replace(/^[vV]/, '') || '0.5.4';
+      '0.5.5';
+    return String(raw).trim().replace(/^[vV]/, '') || '0.5.5';
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-24 09:52:03
 // ============================================================================
@@ -9885,6 +9953,24 @@
 
   // ---------------- Polling Loop ----------------
 // ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Compute serial polling retry delay with bounded exponential backoff (1s -> 2s -> 4s -> 5s) on consecutive poll errors.
+// ============================================================================
+  function getPollRetryDelayMs(consecutiveErrors, { force = false, ledgerSyncing = false } = {}) {
+    if (force) return 0;
+    const errCount = Number(consecutiveErrors) || 0;
+    if (errCount > 0) {
+      return Math.min(
+        POLL_BACKOFF_MAX_MS,
+        POLL_INTERVAL_MS * (2 ** Math.min(Math.max(0, errCount - 1), 3)),
+      );
+    }
+    return ledgerSyncing ? LEDGER_SYNC_POLL_MS : POLL_INTERVAL_MS;
+  }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
+// ============================================================================
 // [MODIFIED BEGIN] 2026-11-17 17:18:17
 // Description: Implement serial polling scheduler and pollSnapshot with 15s
 // AbortController timeout, detailed HTTP error parsing, conversation-epoch
@@ -9966,6 +10052,14 @@
     const controller = new AbortController();
     let timedOut = false;
     let ledgerSyncing = false;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Track whether current pollSnapshot attempt failed for backoff scheduling.
+// ============================================================================
+    let pollFailed = false;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
 
     state.pollInFlight = true;
     state.inFlightConv = reqConv;
@@ -10001,6 +10095,15 @@
       if (epoch !== state.convEpoch || reqConv !== selectedConv) {
         return;
       }
+
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Reset consecutivePollErrors on valid snapshot response (including unchanged 304/etag hits).
+// ============================================================================
+      state.consecutivePollErrors = 0;
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
 
       if (Number.isFinite(Number(data?.serverTimeMs))) {
         state.serverClockOffsetMs = Number(data.serverTimeMs) - Date.now();
@@ -10191,11 +10294,22 @@
         return;
       }
       $('loading-state').classList.add('hidden');
-      state.lastError = timedOut
-        ? t('common.backendTimeout')
-        : (err?.message || (typeof err === 'string' ? err : '') || t('common.backendConnFailed'));
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Increment consecutivePollErrors, show friendly cold-start cache-warming notice on first initial timeout, and apply polling exponential backoff on error.
+// ============================================================================
+      pollFailed = true;
+      state.consecutivePollErrors += 1;
       const errBanner = $('error-banner');
-      errBanner.textContent = t('common.fetchErrorPrefix', { msg: state.lastError });
+      if (!state.snapshot && timedOut && state.consecutivePollErrors === 1) {
+        state.lastError = t('common.coldStartWarming');
+        errBanner.textContent = state.lastError;
+      } else {
+        state.lastError = timedOut
+          ? t('common.backendTimeout')
+          : (err?.message || (typeof err === 'string' ? err : '') || t('common.backendConnFailed'));
+        errBanner.textContent = t('common.fetchErrorPrefix', { msg: state.lastError });
+      }
       errBanner.classList.remove('hidden');
     } finally {
       clearTimeout(timeoutId);
@@ -10205,10 +10319,16 @@
         state.inFlightConv = '';
         const shouldForce = state.pendingForcePoll;
         state.pendingForcePoll = false;
-        const nextDelay = shouldForce ? 0 : (ledgerSyncing ? LEDGER_SYNC_POLL_MS : POLL_INTERVAL_MS);
+        const nextDelay = getPollRetryDelayMs(
+          pollFailed ? state.consecutivePollErrors : 0,
+          { force: shouldForce, ledgerSyncing },
+        );
         scheduleNextPoll(nextDelay, shouldForce);
       }
     }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
   }
 // ============================================================================
 // [MODIFIED END] 2026-11-17 17:18:17
@@ -10267,9 +10387,24 @@
       if (state.snapshot?.prefs) {
         state.snapshot.prefs.language = state.lang;
       }
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Re-translate friendly cold-start cache-warming banner without fetchErrorPrefix on language toggle.
+// ============================================================================
       if (state.lastError) {
-        $('error-banner').textContent = t('common.fetchErrorPrefix', { msg: state.lastError });
+        if (
+          state.lastError === I18N.zh['common.coldStartWarming'] ||
+          state.lastError === I18N.en['common.coldStartWarming']
+        ) {
+          state.lastError = t('common.coldStartWarming');
+          $('error-banner').textContent = state.lastError;
+        } else {
+          $('error-banner').textContent = t('common.fetchErrorPrefix', { msg: state.lastError });
+        }
       }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
+// ============================================================================
       if (state.snapshot) {
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-17 21:28:45
@@ -10646,6 +10781,20 @@
   }
 // ============================================================================
 // [MODIFIED END] 2026-11-17 10:15:00
+// ============================================================================
+
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-14 16:36:04
+// Description: Expose getPollRetryDelayMs helper on window.__TOKEN_MONITOR_TEST__ for unit/VM testing.
+// ============================================================================
+  if (typeof window !== 'undefined' && window) {
+    window.__TOKEN_MONITOR_TEST__ = {
+      ...(window.__TOKEN_MONITOR_TEST__ || {}),
+      getPollRetryDelayMs,
+    };
+  }
+// ============================================================================
+// [MODIFIED END] 2026-12-14 16:36:04
 // ============================================================================
 
   if (document.readyState === 'loading') {
