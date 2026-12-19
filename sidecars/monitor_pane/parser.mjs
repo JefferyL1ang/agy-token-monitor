@@ -129,6 +129,14 @@ const SEEDED_ENUM_ENTRIES = [
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Seed observed Gemini Helium enum ID (1559) mapped to stable profile ID gemini-4-helium.
+// ============================================================================
+  [1559, 'gemini-4-helium'],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   [1667, 'gemini-pro-orchestrator'],
   [1669, 'gemini-flash-worker-agy'],
 ];
@@ -153,7 +161,14 @@ export const MODEL_PRICING_CATALOG = Object.freeze([
   Object.freeze({
     id: 'gemini-4-carbon',
     group: 'Gemini 系列',
-    label: 'Gemini 4 Carbon',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Rename Gemini 4 Carbon display label to Gemini Carbon while keeping stable ID gemini-4-carbon.
+// ============================================================================
+    label: 'Gemini Carbon',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
     hint: '含 High/Med/Low · Orchestrator (Carbon)',
     inputPer1M: 2.0,
 // ============================================================================
@@ -174,13 +189,17 @@ export const MODEL_PRICING_CATALOG = Object.freeze([
 // Description: Tighten gemini-4-carbon pattern so gemini-pro-orchestrator-neon
 // is never hijacked into Carbon, and add first-class gemini-4-neon profile.
 // ============================================================================
-    pattern: /gemini[\s-]*4[\s-]*carbon|orchestrator[\s(-]*carbon|gemini-pro-orchestrator(?=$|[\s)]|-carbon(?=$|[-_\s]))/i,
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Accept optional version 4 in gemini-4-carbon and gemini-4-neon patterns and drop 4 from Neon label.
+// ============================================================================
+    pattern: /gemini[\s_-]*(?:4[\s_-]*)?carbon|orchestrator[\s(-]*carbon|gemini-pro-orchestrator(?=$|[\s)]|-carbon(?=$|[-_\s]))/i,
     fallbackPattern: /^gemini[\s-]*pro$|gemini[\s-]*[23](?!\.?1[\s_-]*pro).*pro|^pro$/i,
   }),
   Object.freeze({
     id: 'gemini-4-neon',
     group: 'Gemini 系列',
-    label: 'Gemini 4 Neon',
+    label: 'Gemini Neon',
     hint: '含 High/Med/Low · Orchestrator (Neon)',
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 14:20:16
@@ -196,15 +215,25 @@ export const MODEL_PRICING_CATALOG = Object.freeze([
 // ============================================================================
 // [MODIFIED END] 2026-11-19 14:20:16
 // ============================================================================
-    pattern: /gemini[\s_-]*4[\s_-]*neon|orchestrator[\s(-]*neon|gemini-pro-orchestrator-neon/i,
+    pattern: /gemini[\s_-]*(?:4[\s_-]*)?neon|orchestrator[\s(-]*neon|gemini-pro-orchestrator-neon/i,
   }),
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
 // ============================================================================
   Object.freeze({
     id: 'gemini-4-argon',
     group: 'Gemini 系列',
-    label: 'Gemini 4 Argon',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Rename Gemini 4 Argon label to Gemini Argon while keeping stable ID gemini-4-argon.
+// ============================================================================
+    label: 'Gemini Argon',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
     hint: '含 High/Med/Low · Orchestrator (Argon)',
     inputPer1M: 2.0,
 // ============================================================================
@@ -220,17 +249,28 @@ export const MODEL_PRICING_CATALOG = Object.freeze([
 // ============================================================================
 // [MODIFIED END] 2026-11-19 14:20:16
 // ============================================================================
-    pattern: /gemini[\s-]*4[\s-]*argon|orchestrator[\s(-]*argon|gemini-pro-orchestrator-argon/i,
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Accept optional version 4 in gemini-4-argon pattern.
+// ============================================================================
+    pattern: /gemini[\s_-]*(?:4[\s_-]*)?argon|orchestrator[\s(-]*argon|gemini-pro-orchestrator-argon/i,
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   }),
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 13:31:00
 // Description: Move gemini-flash-worker pattern from gemini-3-8-flash into
 // gemini-4-hydrogen with Orchestrator Worker hint.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Drop 4 from Hydrogen label, accept optional 4/underscore in pattern, and add first-class gemini-4-helium profile.
+// ============================================================================
   Object.freeze({
     id: 'gemini-4-hydrogen',
     group: 'Gemini 系列',
-    label: 'Gemini 4 Hydrogen',
+    label: 'Gemini Hydrogen',
     hint: '含 XHigh/High/Med/Low · Orchestrator Worker',
     inputPer1M: 1.5,
 // ============================================================================
@@ -246,8 +286,24 @@ export const MODEL_PRICING_CATALOG = Object.freeze([
 // ============================================================================
 // [MODIFIED END] 2026-11-19 14:20:16
 // ============================================================================
-    pattern: /gemini[\s_-]*4[\s_-]*hydrogen|gemini-flash-worker/i,
+    pattern: /gemini[\s_-]*(?:4[\s_-]*)?hydrogen|gemini[\s_-]*flash[\s_-]*worker/i,
   }),
+  Object.freeze({
+    id: 'gemini-4-helium',
+    group: 'Gemini 系列',
+    label: 'Gemini Helium',
+    hint: '含 XHigh/High/Med/Low',
+    inputPer1M: 1.5,
+    cachedPer1M: 0.075,
+    outputPer1M: 7.5,
+    longContextTier: false,
+    longInputMultiplier: 1.0,
+    longOutputMultiplier: 1.0,
+    pattern: /gemini[\s_-]*(?:4[\s_-]*)?helium|orchestrator[\s(-]*helium|gemini-pro-orchestrator-helium/i,
+  }),
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   Object.freeze({
     id: 'gemini-3.1-pro',
     group: 'Gemini 系列',
@@ -633,13 +689,22 @@ function normalizeExplicitDisplayName(candidate) {
   ) {
     return 'gemini-3.1-pro';
   }
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Make version 4 optional for Gemini element display names and add Orchestrator/Gemini Helium normalization.
+// ============================================================================
   if (/orchestrator\s*\(\s*argon\s*\)/i.test(candidate)) return 'gemini-pro-orchestrator-argon';
   if (/orchestrator\s*\(\s*carbon\s*\)/i.test(candidate)) return 'gemini-pro-orchestrator';
   if (/orchestrator\s*\(\s*neon\s*\)/i.test(candidate)) return 'gemini-pro-orchestrator-neon';
-  if (/gemini[\s-]*4[\s-]*argon/i.test(candidate)) return 'gemini-4-argon';
-  if (/gemini[\s-]*4[\s-]*carbon/i.test(candidate)) return 'gemini-4-carbon';
-  if (/gemini[\s-]*4[\s-]*neon/i.test(candidate)) return 'gemini-4-neon';
-  if (/gemini[\s-]*4[\s-]*hydrogen/i.test(candidate)) return 'gemini-4-hydrogen';
+  if (/orchestrator\s*\(\s*helium\s*\)/i.test(candidate)) return 'gemini-pro-orchestrator-helium';
+  if (/gemini[\s_-]*(?:4[\s_-]*)?argon/i.test(candidate)) return 'gemini-4-argon';
+  if (/gemini[\s_-]*(?:4[\s_-]*)?carbon/i.test(candidate)) return 'gemini-4-carbon';
+  if (/gemini[\s_-]*(?:4[\s_-]*)?neon/i.test(candidate)) return 'gemini-4-neon';
+  if (/gemini[\s_-]*(?:4[\s_-]*)?hydrogen/i.test(candidate)) return 'gemini-4-hydrogen';
+  if (/gemini[\s_-]*(?:4[\s_-]*)?helium/i.test(candidate)) return 'gemini-4-helium';
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   if (
     /gemini[\s-]*3\.?8[\s-]*flash|^gemini\s+flash(?:\s*\((?:x?high|med(?:ium)?|low|thinking|nothinking)\))?$|^flash(?:_lite)?$/i.test(
       candidate,
@@ -2986,12 +3051,25 @@ const GROUP_SORT_ORDER = Object.freeze({
   '默认回退': 3,
 });
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Ensure unnumbered Gemini element models (carbon/neon/argon/hydrogen/helium) sort as version 4.
+// ============================================================================
 function parseGeminiVersion(s) {
   const m = s.match(/gemini[\s_-]*(\d+(?:[._]\d+|-\d+(?=-|\s|$))?)/i);
-  if (!m || !m[1]) return 3.0;
-  const ver = Number(m[1].replace(/[_-]/g, '.'));
-  return Number.isFinite(ver) ? ver : 3.0;
+  const rawVer = m && m[1] ? Number(m[1].replace(/[_-]/g, '.')) : NaN;
+  let ver = Number.isFinite(rawVer) ? rawVer : 3.0;
+  if (
+    ver < 4 &&
+    /(?:^|[^a-z0-9])(?:carbon|neon|argon|hydrogen|helium)(?=$|[^a-z0-9])/i.test(s)
+  ) {
+    ver = 4;
+  }
+  return ver;
 }
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
 
 function parseClaudeVersion(s) {
   const m =
@@ -3053,6 +3131,14 @@ export function scoreModelPerformance(item) {
     else if (/(?:^|[^a-z0-9])argon(?=$|[^a-z0-9])/i.test(s)) sub = 80;
     else if (/(?:^|[^a-z0-9])pro(?=$|[^a-z0-9])/i.test(s)) sub = 70;
     else if (/(?:^|[^a-z0-9])hydrogen(?=$|[^a-z0-9])/i.test(s)) sub = 60;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Score Gemini Helium at sub = 58 right below Hydrogen (60).
+// ============================================================================
+    else if (/(?:^|[^a-z0-9])helium(?=$|[^a-z0-9])/i.test(s)) sub = 58;
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
     return 10000 + ver * 100 + sub - previewPenalty;
   }
 
@@ -3281,15 +3367,22 @@ export function buildEffectivePricingCatalog(prefs = DEFAULT_PREFS, runtimeCatal
 // Jio AI Pro ($0/mo) default tier and keep detectSubscriptionPlanFromProfiles()
 // delegating for backward compatibility.
 // ============================================================================
-const ULTRA_RAW_MODEL_RE = /^(?:gemini-4-carbon(?:-|$)|gemini-pro-orchestrator$)/i;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Make version 4 optional on element models and include gemini-(4-)?helium in subscription inference regexes.
+// ============================================================================
+const ULTRA_RAW_MODEL_RE = /^(?:gemini-(?:4-)?carbon(?:-|$)|gemini-pro-orchestrator$)/i;
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 11:47:54
 // Description: Include gemini-4-neon and gemini-pro-orchestrator-neon in PAID_PRO_RAW_MODEL_RE.
 // ============================================================================
 const PAID_PRO_RAW_MODEL_RE =
-  /^(?:gemini-4-neon(?:-|$)|gemini-pro-orchestrator-neon$|gemini-4-argon(?:-|$)|gemini-pro-orchestrator-argon$|gemini-4-hydrogen(?:-|$)|gemini-3\.1-pro(?:-|$)|claude-(?:opus|sonnet)-5[-.]5(?:-|$))/i;
+  /^(?:gemini-(?:4-)?neon(?:-|$)|gemini-pro-orchestrator-neon$|gemini-(?:4-)?argon(?:-|$)|gemini-pro-orchestrator-argon$|gemini-(?:4-)?hydrogen(?:-|$)|gemini-(?:4-)?helium(?:-|$)|gemini-pro-orchestrator-helium$|gemini-3\.1-pro(?:-|$)|claude-(?:opus|sonnet)-5[-.]5(?:-|$))/i;
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
+// ============================================================================
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
 // ============================================================================
 
 /**

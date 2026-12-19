@@ -18,18 +18,43 @@
 // Description: Tighten Gemini 4 Carbon regex boundary and add Gemini 4 Neon /
 // Orchestrator (Neon) display label mapping.
 // ============================================================================
-    [/gemini[\s_-]*4[\s_-]*carbon|orchestrator[\s(-]*carbon|gemini-pro-orchestrator(?=$|[\s)]|-carbon(?=$|[-_\s]))/i, 'Gemini 4 Carbon'],
-    [/gemini[\s_-]*4[\s_-]*neon|orchestrator[\s(-]*neon|gemini-pro-orchestrator-neon/i, 'Gemini 4 Neon'],
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Drop '4' from Gemini Carbon and Neon receipt display labels
+// and make version digit '4' optional in match regexes.
+// ============================================================================
+    [/gemini[\s_-]*(?:4[\s_-]*)?carbon|orchestrator[\s(-]*carbon|gemini-pro-orchestrator(?=$|[\s)]|-carbon(?=$|[-_\s]))/i, 'Gemini Carbon'],
+    [/gemini[\s_-]*(?:4[\s_-]*)?neon|orchestrator[\s(-]*neon|gemini-pro-orchestrator-neon/i, 'Gemini Neon'],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:48:32
 // ============================================================================
-    [/gemini[\s_-]*4[\s_-]*argon|orchestrator[\s(-]*argon|gemini-pro-orchestrator-argon/i, 'Gemini 4 Argon'],
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Drop '4' from Gemini Argon receipt display label and make
+// version digit '4' optional in match regex.
+// ============================================================================
+    [/gemini[\s_-]*(?:4[\s_-]*)?argon|orchestrator[\s(-]*argon|gemini-pro-orchestrator-argon/i, 'Gemini Argon'],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 13:26:49
 // Description: Move gemini-flash-worker attribution from Gemini 3.8 Flash to
 // Gemini 4 Hydrogen in KNOWN_MODEL_SLUGS.
 // ============================================================================
-    [/gemini[\s_-]*4[\s_-]*hydrogen|gemini[\s_-]*flash[\s_-]*worker/i, 'Gemini 4 Hydrogen'],
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Drop '4' from Gemini Hydrogen receipt display label, make '4'
+// optional, and add Gemini Helium mapping right after Gemini Hydrogen.
+// ============================================================================
+    [/gemini[\s_-]*(?:4[\s_-]*)?hydrogen|gemini[\s_-]*flash[\s_-]*worker/i, 'Gemini Hydrogen'],
+    [/gemini[\s_-]*(?:4[\s_-]*)?helium|orchestrator[\s(-]*helium|gemini-pro-orchestrator-helium/i, 'Gemini Helium'],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
     [/gemini[\s_-]*3\.?1[\s_-]*pro|gemini-pro-default/i, 'Gemini 3.1 Pro'],
     [/gemini[\s_-]*3[._-]?8[\s_-]*flash/i, 'Gemini 3.8 Flash'],
 // ============================================================================

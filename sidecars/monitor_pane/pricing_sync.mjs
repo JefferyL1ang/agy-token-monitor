@@ -190,7 +190,14 @@ function cleanUpstreamSlug(rawId) {
 function getDefaultCacheFactor(modelId, isGemini = false) {
   const id = String(modelId || '').trim();
   if (isGemini || /^gemini\b/i.test(id)) {
-    return /^gemini[\s_-]*4\b/i.test(id) ? 0.05 : 0.1;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Return 0.05 cache factor for unnumbered Gemini element models (carbon/neon/argon/hydrogen/helium) as well as gemini-4.
+// ============================================================================
+    return /^gemini[\s_-]*(?:4|carbon|neon|argon|hydrogen|helium)\b/i.test(id) ? 0.05 : 0.1;
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   }
   if (/^claude\b/i.test(id)) {
     return /^claude[\s_-]*(?:opus|sonnet)[\s_-]*5[\s._-]*5\b/i.test(id) ? 0.05 : 0.1;
@@ -425,14 +432,21 @@ function mapBaseProfileMatches(upstreamPool, gptOssBest) {
 // [MODIFIED END] 2026-11-23 10:15:54
 // ============================================================================
 
-  assignIfPresent('gemini-4-argon', ['gemini-4-argon']);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Accept unnumbered Gemini Argon and Neon slugs in mapBaseProfileMatches.
+// ============================================================================
+  assignIfPresent('gemini-4-argon', ['gemini-4-argon', 'gemini-argon']);
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 11:47:54
 // Description: Map gemini-4-neon upstream rates in mapBaseProfileMatches.
 // ============================================================================
-  assignIfPresent('gemini-4-neon', ['gemini-4-neon']);
+  assignIfPresent('gemini-4-neon', ['gemini-4-neon', 'gemini-neon']);
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
+// ============================================================================
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
 // ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-23 10:15:54
@@ -443,8 +457,16 @@ function mapBaseProfileMatches(upstreamPool, gptOssBest) {
     ['gemini-3.1-pro', 'gemini-3.1-pro-preview', 'gemini-3.1-pro-preview-customtools'],
     { preferOfficial: true },
   );
-  assignIfPresent('gemini-4-carbon', ['gemini-4-carbon']);
-  assignIfPresent('gemini-4-hydrogen', ['gemini-4-hydrogen']);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Accept unnumbered Carbon/Hydrogen slugs and map gemini-4-helium in mapBaseProfileMatches.
+// ============================================================================
+  assignIfPresent('gemini-4-carbon', ['gemini-4-carbon', 'gemini-carbon']);
+  assignIfPresent('gemini-4-hydrogen', ['gemini-4-hydrogen', 'gemini-hydrogen']);
+  assignIfPresent('gemini-4-helium', ['gemini-4-helium', 'gemini-helium']);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   assignIfPresent('gemini-3-8-flash', ['gemini-3.8-flash', 'gemini-3-8-flash'], {
     preferOfficial: true,
   });
@@ -1030,7 +1052,11 @@ function mapGoogleHeadingToModelInfo(rawHeading) {
   if (!stripped || stripped.length > 64 || /\$/.test(stripped)) return null;
   if (/^Gemini\s+API\b/i.test(stripped)) return null;
 
-  const match = /^(Gemini\s+(\d+(?:\.\d+)?)\s+([A-Za-z][A-Za-z0-9.-]*(?:\s+[A-Za-z0-9.-]+){0,3}))$/i.exec(
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Allow unnumbered Gemini element headings (Argon/Neon/Carbon/Hydrogen/Helium) and emit canonical labels without 4.
+// ============================================================================
+  const match = /^(Gemini\s+(?:(\d+(?:\.\d+)?)\s+([A-Za-z][A-Za-z0-9.-]*(?:\s+[A-Za-z0-9.-]+){0,3})|((?:Argon|Neon|Carbon|Hydrogen|Helium)(?:\s+[A-Za-z0-9.-]+){0,3})))$/i.exec(
     stripped,
   );
   if (!match) return null;
@@ -1051,29 +1077,35 @@ function mapGoogleHeadingToModelInfo(rawHeading) {
 
   let profileId = slugRaw;
   let canonicalLabel = cleanLabel;
-  if (/^Gemini\s+4\s+Argon\b/i.test(cleanLabel)) {
+  if (/^Gemini\s+(?:4\s+)?Argon\b/i.test(cleanLabel)) {
     profileId = 'gemini-4-argon';
-    canonicalLabel = 'Gemini 4 Argon';
+    canonicalLabel = 'Gemini Argon';
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 11:47:54
 // Description: Classify Gemini 4 Neon heading into gemini-4-neon profile.
 // ============================================================================
-  } else if (/^Gemini\s+4\s+Neon\b/i.test(cleanLabel)) {
+  } else if (/^Gemini\s+(?:4\s+)?Neon\b/i.test(cleanLabel)) {
     profileId = 'gemini-4-neon';
-    canonicalLabel = 'Gemini 4 Neon';
+    canonicalLabel = 'Gemini Neon';
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
 // ============================================================================
   } else if (/^Gemini\s+3\.?1\s+Pro\b/i.test(cleanLabel)) {
     profileId = 'gemini-3.1-pro';
     canonicalLabel = 'Gemini 3.1 Pro';
-  } else if (/^Gemini\s+4\s+Carbon\b/i.test(cleanLabel)) {
+  } else if (/^Gemini\s+(?:4\s+)?Carbon\b/i.test(cleanLabel)) {
     profileId = 'gemini-4-carbon';
-    canonicalLabel = 'Gemini 4 Carbon';
-  } else if (/^Gemini\s+4\s+Hydrogen\b/i.test(cleanLabel)) {
+    canonicalLabel = 'Gemini Carbon';
+  } else if (/^Gemini\s+(?:4\s+)?Hydrogen\b/i.test(cleanLabel)) {
     profileId = 'gemini-4-hydrogen';
-    canonicalLabel = 'Gemini 4 Hydrogen';
+    canonicalLabel = 'Gemini Hydrogen';
+  } else if (/^Gemini\s+(?:4\s+)?Helium\b/i.test(cleanLabel)) {
+    profileId = 'gemini-4-helium';
+    canonicalLabel = 'Gemini Helium';
   } else if (/^Gemini\s+3\.?8\s+Flash\b/i.test(cleanLabel)) {
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
     profileId = 'gemini-3-8-flash';
     canonicalLabel = 'Gemini 3.8 Flash';
   } else {
@@ -1538,27 +1570,42 @@ export function parseGoogleOfficialPricingHtml(html, nowMs = Date.now()) {
 // gemini.*flash) in base profiles from shadowing newly discovered/observed
 // Gemini models like gemini-3.2-pro or gemini-4-flash.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Make version 4 optional in EXPLICIT_BASE_ALIAS_PATTERNS for Argon/Neon/Carbon.
+// ============================================================================
 const EXPLICIT_BASE_ALIAS_PATTERNS = new Map([
-  ['gemini-4-argon', /^(?:gemini[\s_-]*4[\s_-]*argon(?:$|[-_\s])|gemini-pro-orchestrator-argon$)/i],
+  ['gemini-4-argon', /^(?:gemini[\s_-]*(?:4[\s_-]*)?argon(?:$|[-_\s])|gemini-pro-orchestrator-argon$)/i],
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 11:47:54
 // Description: Add explicit alias pattern for gemini-4-neon and gemini-pro-orchestrator-neon.
 // ============================================================================
-  ['gemini-4-neon', /^(?:gemini[\s_-]*4[\s_-]*neon(?:$|[-_\s])|gemini-pro-orchestrator-neon$)/i],
+  ['gemini-4-neon', /^(?:gemini[\s_-]*(?:4[\s_-]*)?neon(?:$|[-_\s])|gemini-pro-orchestrator-neon$)/i],
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:47:54
 // ============================================================================
   ['gemini-3.1-pro', /^(?:gemini[\s_-]*3\.?1[\s_-]*pro(?:$|[-_\s])|gemini-pro-default$)/i],
   [
     'gemini-4-carbon',
-    /^(?:gemini[\s_-]*4[\s_-]*carbon(?:$|[-_\s])|gemini-pro-orchestrator$|gemini[\s_-]*(?:2(?:\.\d+)?|3(?:\.0)?)[\s_-]*pro(?:$|[-_\s])|gemini[\s_-]*pro$|pro$)/i,
+    /^(?:gemini[\s_-]*(?:4[\s_-]*)?carbon(?:$|[-_\s])|gemini-pro-orchestrator$|gemini[\s_-]*(?:2(?:\.\d+)?|3(?:\.0)?)[\s_-]*pro(?:$|[-_\s])|gemini[\s_-]*pro$|pro$)/i,
   ],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 13:30:19
 // Description: Move gemini-flash-worker explicit alias pattern from
 // gemini-3-8-flash into gemini-4-hydrogen.
 // ============================================================================
-  ['gemini-4-hydrogen', /^(?:gemini[\s_-]*4[\s_-]*hydrogen(?:$|[-_\s])|gemini[\s_-]*flash[\s_-]*worker(?:[-_][a-z0-9]+)*$)/i],
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Make version 4 optional for gemini-4-hydrogen and add gemini-4-helium explicit alias pattern.
+// ============================================================================
+  ['gemini-4-hydrogen', /^(?:gemini[\s_-]*(?:4[\s_-]*)?hydrogen(?:$|[-_\s])|gemini[\s_-]*flash[\s_-]*worker(?:[-_][a-z0-9]+)*$)/i],
+  ['gemini-4-helium', /^(?:gemini[\s_-]*(?:4[\s_-]*)?helium(?:$|[-_\s])|gemini-pro-orchestrator-helium$)/i],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
   [
     'gemini-3-8-flash',
     /^(?:gemini[\s_-]*3\.?8[\s_-]*flash(?:$|[-_\s])|gemini[\s_-]*flash(?:[-_](?:lite|latest)(?:[-_][a-z0-9]+)?)?$|flash(?:_lite)?$|gemini[\s_-]*(?:2(?:\.\d+)?|3(?:\.0)?)[\s_-]*flash(?:$|[-_\s]))/i,
@@ -1605,7 +1652,14 @@ function deriveFamilyBaseline(slug) {
 // Description: Update Hydrogen baseline to 95% cache / flat 1M context and
 // add Gemini 4 Neon baseline ($3.0/$0.15/$15.0, flat 1M context).
 // ============================================================================
-    if (/hydrogen|gemini[\s_-]*flash[\s_-]*worker/i.test(s)) {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:40
+// Description: Map helium slugs to the Hydrogen-tier baseline ($1.50/$0.075/$7.50, flat 1M context) in deriveFamilyBaseline.
+// ============================================================================
+    if (/hydrogen|helium|gemini[\s_-]*flash[\s_-]*worker/i.test(s)) {
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:40
+// ============================================================================
       return {
         group: 'Gemini 系列',
         inputPer1M: 1.5,

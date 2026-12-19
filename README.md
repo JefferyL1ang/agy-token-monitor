@@ -1,6 +1,6 @@
 # agy-token-monitor
 
-![Version](https://img.shields.io/badge/version-v0.5.5--beta-4285F4) ![Platform](https://img.shields.io/badge/Antigravity-Aux%20Pane-6366F1) ![Mode](https://img.shields.io/badge/mode-Read--Only-10B981)
+![Version](https://img.shields.io/badge/version-v0.5.6--beta-4285F4) ![Platform](https://img.shields.io/badge/Antigravity-Aux%20Pane-6366F1) ![Mode](https://img.shields.io/badge/mode-Read--Only-10B981)
 
 [English](#english) | [中文](#中文)
 
@@ -8,11 +8,15 @@
 
 ## English
 
-**agy-token-monitor** is a lightweight Token & Context monitor plugin built for **Antigravity** (`v0.5.5 beta`). It runs in the right-hand side panel with a low memory footprint, reading local session data in read-only mode without modifying any Antigravity databases, transcripts, or host settings.
+**agy-token-monitor** is a lightweight Token & Context monitor plugin built for **Antigravity** (`v0.5.6 beta`). It runs in the right-hand side panel with a low memory footprint, reading local session data in read-only mode without modifying any Antigravity databases, transcripts, or host settings.
 
 ### Changelog
 
-- **v0.5.5 Large-History Responsiveness & Timeout Elimination (Latest)**:
+- **v0.5.6 Gemini Helium Pixel Cat & Unified Element Naming (Latest)**:
+  - **Gemini Helium Pixel Office Persona (`10+1` / `176` sprites)**: Added **Gemini Helium** (*Solar Helium Balloon Cat* / 氦气球日霞猫) with zero-clipping floating coral-rose helium balloon pixel art across both `32×32` Main and `24×24` Subagent sprites (`10` model-specific personas + `Auto` fallback cat, `176` lazily baked offscreen sprites).
+  - **Full Gemini Helium Recognition & Flat 1M Offline Pricing**: Added SQLite enum `1559` (`gemini-4-helium`) plus `Orchestrator (Helium)` / `gemini-helium` alias matching across parser, pricing sync, Pixel Office, and session receipts, with Hydrogen-tier flat 1M-context offline rates (`$1.50`/`$0.075`/`$7.50`, 95% cache discount, `longContextTier: false`) and protection against stale cached labels overwriting updated base catalog display names.
+  - **Unified Gemini Element-Family Naming (Without `4`)**: Standardized live display names across the header pill, Tab 1 & Tab 2 tables, Settings catalog, Pixel Office Inspector and concise short nameplates (`Carbon` / `Neon` / `Argon` / `Hydrogen` / `Helium`), and checkout receipts to **`Gemini Carbon`**, **`Gemini Neon`**, **`Gemini Argon`**, **`Gemini Hydrogen`**, and **`Gemini Helium`**, while keeping internal profile IDs (`gemini-4-*`) stable for backward compatibility with existing overrides, `pricing_cache.json`, and `usage_ledger.json`.
+- **v0.5.5 Large-History Responsiveness & Timeout Elimination**:
   - **Bounded Incremental Ledger Sync & WeakMap Rollup Cache**: Added an active-only fast path (`20s` full-scan cadence) inside `usage_ledger.json` synchronization (`LEDGER_SCHEMA_VERSION = 6`), raised the transcript parser LRU cache from `128` to `512` entries, and added `WeakMap` global summary memoization (`summarizeGlobalAndRecent`) keyed by ledger version, preferences, and model catalog, alongside cold-start `observedRawModels` seeding at startup and tighter `SNAPSHOT_SYNC_BATCH = 3` / `BG_LEDGER_BATCH = 4` (`180ms`) background pumping.
   - **Rewind-Only Child Fork Tracking & Zero-Byte WAL Normalization**: Eliminated parent-update fork cascade storms so cached child forks are scheduled for rebuild only when a parent conversation actually rewinds (dropped step keys or reduced step count), and normalized empty `0`-byte `-wal` descriptors in cache keys and mtime checks to avoid redundant reparsing when SQLite checkpoints.
   - **Fast 250ms SQLite Read-Only Fallback & Parent-Hint Scan Skip**: Lowered read-only SQLite `DatabaseSync` busy timeout from `2500ms` to `250ms` with graceful stale-cache fallback on transient `SQLITE_BUSY` locks (`parseTranscript` and `readConversationSummariesBundle`), and skipped full-disk `brain/` parent-hint scans on known top-level conversations (paired with a bounded 30s negative-hint cache).
@@ -62,7 +66,7 @@
 ### Features
 
 - **Interactive Pixel Office (`像素工位`)**:
-  - Sits at the top of Tab 1 (`Current`), powered by zero-dependency Canvas 2D (`pixel_office.js`), rendering a **`32×32` Main Cat** alongside **`24×24` Subagent/Swarm Cats** across **9 model-specific personas** (`Gemini 4 Carbon`, `Gemini 4 Neon`, `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Gemini 3.1 Pro`, `Gemini 3.8 Flash`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `GPT-OSS 120B`) plus an **`Auto` fallback cat** (`160` lazily baked offscreen sprites).
+  - Sits at the top of Tab 1 (`Current`), powered by zero-dependency Canvas 2D (`pixel_office.js`), rendering a **`32×32` Main Cat** alongside **`24×24` Subagent/Swarm Cats** across **10 model-specific personas** (`Gemini Carbon`, `Gemini Neon`, `Gemini Argon`, `Gemini Hydrogen`, `Gemini Helium`, `Gemini 3.1 Pro`, `Gemini 3.8 Flash`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `GPT-OSS 120B`) plus an **`Auto` fallback cat** (`176` lazily baked offscreen sprites), with concise short nameplates (`Carbon`, `Neon`, `Argon`, `Hydrogen`, `Helium`, etc., without `4`).
   - Uses **round-scoped subagent filtering** (`selectRoundChildren`) paired with a **`1 Main + Max 8 Subagents`** workstation cap: displays only active/current-round subagents while working — or the last completed round plus alive/standing workers when idle — hiding older retired subagents from prior rounds while retaining full history in the breakdown table below; when the displayed round exceeds 8 workers, shows a clickable **`+N`** archive pill in the bottom-right corner that expands and smoothly scrolls to the subagent/model list.
   - Animates each workstation live (`GENERATING` typing speed driven by `tok/s`, `RUNNING_TOOLS` floating `activeToolLabel` bubble, `IDLE`, and `ENDED` sleeping sprite with `zZ`) and automatically pauses at `0 fps` when hidden, on another tab, or collapsed.
   - Clicking any cat opens a crisp **`48×48` pixel portrait inspector badge** showing agent role (`Main` / `Swarm` / `Subagent`), a clean canonical model pill (without cat nicknames or trait descriptions), live status alongside the raw model slug (`● Idle   gemini-flash-worker-agy`), live metrics (`Ctx`, `tok/s`, `Out`, Cost), and quick jump buttons (`Inspect` / `Open Chat` / `Back to Current`), paired with a persisted **Collapse/Expand (`Collapse` / `Expand`)** header toggle.
@@ -74,7 +78,7 @@
   - Includes a **`⚡ Compact`** button in the Context card header that copies `/compact` to the clipboard so you can compress long conversations at the right time.
 - **Session Cost, Total Tokens, Per-Model Cache Hit Rate, Checkout Receipt & Subscription ROI**:
   - Breaks down uncached input, cache read, **per-model cache hit rate (`Hit %` / `命中率`)**, output tokens, and total token consumption per session. Main conversations let you toggle between **With Subagents** and **Main Only**; when inspecting an individual subagent/swarm worker or Side Question directly, Equivalent Cost stays isolated to that session's own steps (**Subagent Only** / **Side Question Only**) without pulling in parent or sibling usage. Model breakdown tables display **`Hit %`** right after `Cache` (with `Cache Read / Total Input (%)` hover tooltips and tiered color cues) and support clickable **Total** and **Cost** column sorting.
-  - Implements **Scheme A canonical model attribution & merging**: unifies `Orchestrator (Neon)` and `gemini-4-neon` / `gemini-pro-orchestrator-neon` (SQLite enum IDs `1532`/`1533`/`1535`/`1537`) under first-class **`Gemini 4 Neon`** alongside `Gemini 4 Carbon` (tightened matching so Neon never collides), `Gemini 4 Argon`, `Gemini 4 Hydrogen`, `Gemini 3.1 Pro`, `Gemini 3.8 Flash`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `GPT-OSS 120B`, and `Auto`. Routes `gemini-flash-worker-agy` via SQLite official `displayModel` first (`Gemini 4 Hydrogen (Orchestrator)` -> `Gemini 4 Hydrogen`, historical `Gemini Flash` -> `Gemini 3.8 Flash`), merges variant slugs under unified canonical names across the header pill and Tab 1 & Tab 2 model distribution tables (while keeping unknown new models in independent rows), and preserves underlying raw slugs in row hover tooltips and Pixel Inspector status lines.
+  - Implements **Scheme A canonical model attribution & merging**: unifies `Orchestrator (Neon)` and `gemini-4-neon` / `gemini-pro-orchestrator-neon` (SQLite enum IDs `1532`/`1533`/`1535`/`1537`) under first-class **`Gemini Neon`** alongside `Gemini Carbon` (tightened matching so Neon and Helium never collide), `Gemini Argon`, `Gemini Hydrogen`, **`Gemini Helium`** (SQLite enum ID `1559`, `Orchestrator (Helium)` / `gemini-helium`), `Gemini 3.1 Pro`, `Gemini 3.8 Flash`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `GPT-OSS 120B`, and `Auto`. Routes `gemini-flash-worker-agy` via SQLite official `displayModel` first (`Gemini 4 Hydrogen (Orchestrator)` -> `Gemini Hydrogen`, historical `Gemini Flash` -> `Gemini 3.8 Flash`), merges variant slugs under unified canonical names without `4` across the header pill and Tab 1 & Tab 2 model distribution tables (while keeping unknown new models in independent rows and internal `gemini-4-*` profile IDs stable), and preserves underlying raw slugs in row hover tooltips and Pixel Inspector status lines.
   - Includes a one-click **`🧾 Checkout`** button on the Equivalent Cost card that renders a high-DPI `3x` thermal-style **Session Receipt** (`PNG`) via `receipt.js` and copies it directly to your clipboard (`navigator.clipboard.write`, with automatic Sidecar `POST /api/copy-receipt` OS-native clipboard fallback inside Antigravity's Aux Pane) — complete with **Today / All-Time** scope and **Compact / Full** itemization switches, merged active session duration, primary model, subagent & compaction counts, and adaptive **EN / ZH** language and **USD / CNY** currency formatting.
   - Automatically detects your monthly plan from models used over the past 14 days (`Jio AI Pro`, `Google AI Pro`, `Ultra 5x`, `Ultra 20x`, or manual `Free` / custom fee) and compares API equivalent cost across `USD` and `CNY`.
 - **Subagent & Swarm Activity Tracking (Top-5 Active Folding)**:
@@ -85,9 +89,9 @@
   - Automatically displays an independent **Side Questions** summary card at the bottom of Current Session whenever the active chat has linked Antigravity Side Questions (auto-hidden when none exist), extracting official titles from `conversation_summaries.db` (`conversation_parents` + Protobuf `raw_summary` `field 15.17`/`15.18`) and sorting by live activity with **Top-5** folding into a **`400px` scrollable** list (preserving scroll position across live polls).
   - Computes strictly fork-deduplicated incremental steps, tokens, cache hit rate, and cost per side question (excluding cloned parent history via `isClonedFromParent` and parent `botId` sets so main-session totals and checkout receipts stay clean).
   - Provides a one-click **`↗ Open`** button on each row to jump straight into that Side Question in Antigravity, while clicking any row inspects it inside Token Monitor with a **`Side Q`** badge, **`Side Question Only`** isolated billing, and a **`← Back to Main Chat`** header banner button.
-- **Daily Official Model & Pricing Sync (Google Markdoc + Flat 1M Gemini 4 Rates)**:
+- **Daily Official Model & Pricing Sync (Google Markdoc + Flat 1M Gemini Element Rates)**:
   - Syncs official model lists, Paid Tier token pricing (including Google Markdoc `<noscript><pre>` SPA extraction on `ai.google.dev`, `models.dev`, and `litellm` fallback into `pricing_cache.json` `v3` with non-destructive `v1`/`v2` self-healing migration), and `USD / CNY` ECB reference exchange rates once per day when opened, caching results locally with a `↻ Sync Now` button and offline fallback (`8s` timeout).
-  - Built-in Gemini 4 rates match Google Standard Paid Tier flat 1M-context pricing (`longContextTier: false`) with 95% cache discounts (`Gemini 4 Neon` `$3.00`/`$0.15`/`$15.00`, `Gemini 4 Carbon`/`Argon` `$2.00`/`$0.10`/`$10.00`, `Gemini 4 Hydrogen` `$1.50`/`$0.075`/`$7.50`), while `Gemini 3.1 Pro` preserves `>200k` tiering (`×2` / `×1.5`).
+  - Built-in Gemini element-family rates match Google Standard Paid Tier flat 1M-context pricing (`longContextTier: false`) with 95% cache discounts (`Gemini Neon` `$3.00`/`$0.15`/`$15.00`, `Gemini Carbon`/`Argon` `$2.00`/`$0.10`/`$10.00`, `Gemini Hydrogen`/`Helium` `$1.50`/`$0.075`/`$7.50`), while `Gemini 3.1 Pro` preserves `>200k` tiering (`×2` / `×1.5`).
   - Custom per-model price edits (`*`) and manual FX rate locks always take priority over auto-synced defaults, and clicking any row in the rate table loads that model for quick editing.
 - **Multi-Period Usage Analytics**:
   - Aggregates usage across **Today** (24-hour bars), **7 Days**, **30 Days**, and **All Time** with two-line KPI summaries (active days / archived sessions and daily average / output tokens) in horizontally scrollable, mouse-draggable trend charts with a compact left Y-axis and a unified canonical model breakdown table featuring the per-model **`Hit %` (`命中率`)** column right after `Cache` (with `Cache Read / Total Input (%)` hover tooltips) plus clickable **Total** / **Cost** sorting (with raw model slugs surfaced in row tooltips).
@@ -111,7 +115,7 @@
 
 **Option 1 — Download Release Archive**
 
-Download `agy-token-monitor-v0.5.5.zip` from [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) and extract the `agy-token-monitor` folder into:
+Download `agy-token-monitor-v0.5.6.zip` from [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) and extract the `agy-token-monitor` folder into:
 - Windows: `%USERPROFILE%\.gemini\config\plugins\agy-token-monitor`
 - macOS / Linux: `~/.gemini/config/plugins/agy-token-monitor`
 
@@ -182,11 +186,15 @@ node --test tests/parser.test.mjs
 
 ## 中文
 
-**agy-token-monitor** 是一个面向 **Antigravity** 的轻量级 Token 与上下文监控插件（`v0.5.5 beta`）。它运行在右侧辅助面板中，内存占用低，仅以只读方式读取本地会话数据，不修改任何 Antigravity 数据库、聊天记录或全局配置。
+**agy-token-monitor** 是一个面向 **Antigravity** 的轻量级 Token 与上下文监控插件（`v0.5.6 beta`）。它运行在右侧辅助面板中，内存占用低，仅以只读方式读取本地会话数据，不修改任何 Antigravity 数据库、聊天记录或全局配置。
 
 ### 更新日志
 
-- **v0.5.5 大历史冷启动提速与超时消除（最新）**：
+- **v0.5.6 Gemini Helium 像素猫与统一元素系命名（最新）**：
+  - **新增 Gemini Helium 像素工位猫咪人格（`10+1` / `176` 帧精灵）**：在像素工位中新增 **`Gemini Helium`（氦气球日霞猫）** 专属形象，为 `32×32` 主猫与 `24×24` 子代理猫绘制无裁剪漂浮珊瑚氦气球像素头饰（`10` 种模型专属人格 + `Auto` 默认猫，共 `176` 帧懒加载离屏精灵缓存）。
+  - **完整 Gemini Helium 识别与 1M 统一离线定价**：新增 SQLite 枚举 ID `1559`（`gemini-4-helium`）及 `Orchestrator (Helium)` / `gemini-helium` 别名识别，覆盖解析器、定价同步、像素工位与收工票根；离线默认费率与 Hydrogen 同档，采用 1M 统一上下文单价与 95% 缓存折扣（`$1.50` / `$0.075` / `$7.50`，`longContextTier: false`），并防止旧版 `pricing_cache.json` 中的陈旧标签覆盖更新后的基础档案显示名。
+  - **统一精简 Gemini 元素系展示名称（去除 `4`）**：将顶部模型胶囊、Tab 1 / Tab 2 模型表、设置目录、像素工位详情卡与简洁短名牌（`Carbon` / `Neon` / `Argon` / `Hydrogen` / `Helium`）及收工票根中的实时名称统一精简为 **`Gemini Carbon`**、**`Gemini Neon`**、**`Gemini Argon`**、**`Gemini Hydrogen`**、**`Gemini Helium`**，同时保持内部档案 ID（`gemini-4-*`）稳定以兼容既有自定义单价、`pricing_cache.json` 与 `usage_ledger.json`。
+- **v0.5.5 大历史冷启动提速与超时消除**：
   - **有界增量账本同步与 WeakMap 全局汇总缓存**：在 `usage_ledger.json`（`LEDGER_SCHEMA_VERSION = 6`）同步中新增仅扫描活跃会话的快速路径（`20s` 周期全盘巡检），将会话解析缓存 `MAX_TRANSCRIPT_CACHE` 从 `128` 提升至 `512`，并为全局汇总（`summarizeGlobalAndRecent`）增加按账本版本、偏好与模型目录键控的 `WeakMap` 记忆化缓存；同时在启动时预置 `observedRawModels`，配合 `SNAPSHOT_SYNC_BATCH = 3` 与 `BG_LEDGER_BATCH = 4`（`180ms`）平稳后台渐进同步，消除首次与日常拉取卡顿。
   - **仅回退重算子分支与零字节 WAL 统计归一化**：移除父会话更新时无差别扩散重建全部子分支的级联风暴，仅当父会话发生真实回退（已有步骤丢失或步数减少）时才调度重建受影响的子分支；并将空 `0` 字节 `-wal` 文件状态归一化为 `0:0`，避免 SQLite checkpoint 触发无效全量重算。
   - **250ms 只读 SQLite 快速回退与顶层会话跳过全盘扫父引用**：将只读 SQLite `DatabaseSync` 忙等待超时从 `2500ms` 降至 `250ms`，遇到瞬时写入锁时优雅回退至既有缓存数据（保留摘要与支线标题）；已知顶层对话直接跳过 `brain/` 全盘父引用扫描，并引入带 30 秒有效期的有界负向缓存。
@@ -236,7 +244,7 @@ node --test tests/parser.test.mjs
 ### 主要功能
 
 - **交互式像素工位（Pixel Office）**：
-  - 位于当前会话（Tab 1）顶部，基于零依赖 Canvas 2D（`pixel_office.js`）实时绘制 **`32×32` 主猫** 与 **`24×24` 子代理/Swarm 猫咪**，覆盖 **9 种模型专属人格**（`Gemini 4 Carbon`、`Gemini 4 Neon`、`Gemini 4 Argon`、`Gemini 4 Hydrogen`、`Gemini 3.1 Pro`、`Gemini 3.8 Flash`、`Claude Opus 5.5`、`Claude Sonnet 5.5`、`GPT-OSS 120B`）与 **`Auto` 默认猫**（共 `160` 帧懒加载离屏精灵缓存）。
+  - 位于当前会话（Tab 1）顶部，基于零依赖 Canvas 2D（`pixel_office.js`）实时绘制 **`32×32` 主猫** 与 **`24×24` 子代理/Swarm 猫咪**，覆盖 **10 种模型专属人格**（`Gemini Carbon`、`Gemini Neon`、`Gemini Argon`、`Gemini Hydrogen`、`Gemini Helium`、`Gemini 3.1 Pro`、`Gemini 3.8 Flash`、`Claude Opus 5.5`、`Claude Sonnet 5.5`、`GPT-OSS 120B`）与 **`Auto` 默认猫**（共 `176` 帧懒加载离屏精灵缓存），画布短名牌精简不含 `4`（如 `Carbon`、`Neon`、`Argon`、`Hydrogen`、`Helium`）。
   - 采用**按轮次过滤（`selectRoundChildren`）+ `1 主 + 最多 8 子`**工位上限约束：会话进行中仅显示当前轮次与仍在工作的子代理，空闲时仅显示上一轮已完结子代理与常驻存活节点，自动隐藏更早轮次已结束的历史子代理，同时在下方子代理/模型明细表中保留完整历史；当当前展示轮次节点超过 8 个时，右下角显示可点击的 **`+N`** 溢出胶囊并平滑跳转至下方列表。
   - 实时驱动每只猫咪状态动画（`GENERATING` 随 `tok/s` 动态调整敲键盘节奏、`RUNNING_TOOLS` 顶部悬浮工具气泡显示 `activeToolLabel`、`IDLE` 待机、`ENDED` 关屏休眠与 `zZ` 气泡），在页面隐藏、切换至历史统计页或收起工位时自动停止计时（`0 fps`、`0% CPU`）。
   - 点击任意猫咪可打开精简的 **`48×48` 高清像素头像详情卡**，展示节点名称与角色（`Main` / `Swarm` / `Subagent`）、干净的规范模型徽章（仅含颜色圆点与规范模型名，不含猫咪绰号或毛色描述）、状态行右侧保留原始 model slug（如 `● 待命中   gemini-flash-worker-agy`）、实时指标（`Ctx`、`tok/s`、`Out`、费用）以及快捷按钮（子代理支持 **`监控详情`** 与 **`打开会话`**，查看子节点时主工位支持 **`返回当前对话`**），卡片右上角提供状态持久化的 **收起 / 展开** 按钮。
@@ -248,7 +256,7 @@ node --test tests/parser.test.mjs
   - 卡片右上角提供 **`⚡ 压缩 /compact`** 按钮，点击即可复制 `/compact` 命令，方便在上下文接近上限时快速压缩。
 - **会话费用、总 Token 消耗、分模型缓存命中率、一键收工票根与订阅对比**：
   - 统计单次会话的未缓存输入、缓存读取、**分模型缓存命中率（`命中率` / `Hit %`）**、累计输出与**总 Token 消耗**：主对话可在「含子代理」与「仅主对话」间切换，直接查看单个子代理/Swarm Worker 或支线问题时会自动切换为「子代理独立计费」/「支线独立计费」，仅统计该会话自身用量而不混入主对话或兄弟节点；模型用量分布表在 `缓存` 列右侧展示 **`命中率`（`Hit %`）** 列（带分级配色与 `缓存读取 / 总输入 (%)` 悬停提示），并支持点击 **总计** 和 **费用** 列头升降序排列。
-  - 采用 **Scheme A 规范模型归因与合并策略**：将 `Orchestrator (Neon)` 与 `gemini-4-neon` / `gemini-pro-orchestrator-neon`（SQLite 枚举 ID `1532`/`1533`/`1535`/`1537`）统一归类为独立的一等模型 **`Gemini 4 Neon`**（并收紧 Carbon 正则以防误判）；`gemini-flash-worker-agy` 优先遵循 SQLite 官方 `displayModel`（`Gemini 4 Hydrogen (Orchestrator)` 归入 **`Gemini 4 Hydrogen`**，历史 `Gemini Flash` 归入 **`Gemini 3.8 Flash`**）。Tab 1 / Tab 2 模型用量明细表与顶部模型胶囊统一展示规范名称（`Gemini 4 Neon`、`Gemini 4 Hydrogen`、`Gemini 4 Carbon` 等）并合并同档位变体 slug（未知新模型仍独立成行不混入 `Auto`），同时在表格行悬停提示与像素详情卡状态行保留原始 slug 便于核对。
+  - 采用 **Scheme A 规范模型归因与合并策略**：将 `Orchestrator (Neon)` 与 `gemini-4-neon` / `gemini-pro-orchestrator-neon`（SQLite 枚举 ID `1532`/`1533`/`1535`/`1537`）统一归类为独立的一等模型 **`Gemini Neon`**（并收紧 Carbon 正则以防与 Neon / Helium 误判），新增 **`Gemini Helium`**（SQLite 枚举 ID `1559`，`Orchestrator (Helium)` / `gemini-helium`）；`gemini-flash-worker-agy` 优先遵循 SQLite 官方 `displayModel`（`Gemini 4 Hydrogen (Orchestrator)` 归入 **`Gemini Hydrogen`**，历史 `Gemini Flash` 归入 **`Gemini 3.8 Flash`**）。Tab 1 / Tab 2 模型用量明细表与顶部模型胶囊统一展示去除 `4` 的规范名称（`Gemini Neon`、`Gemini Carbon`、`Gemini Argon`、`Gemini Hydrogen`、`Gemini Helium` 等，内部 `gemini-4-*` 档案 ID 保持稳定）并合并同档位变体 slug（未知新模型仍独立成行不混入 `Auto`），同时在表格行悬停提示与像素详情卡状态行保留原始 slug 便于核对。
   - 等效花费卡片提供一键 **`🧾 结账`** 按钮，基于 `receipt.js` 渲染高清 `3x` 账单式**收工票根（`PNG`）**并直接一键复制图片至系统剪贴板（优先调用 `navigator.clipboard.write`，在 Antigravity 辅助面板受限环境中自动回退至 Sidecar `POST /api/copy-receipt` 原生系统剪贴板写入）；内置 **今日收工 / 全程累计** 统计范围与 **精简 / 完整** 明细模式切换，自动汇总有效会话时长、主力模型、子代理数、压缩次数及分项费用，并随当前界面自适应 **中 / 英** 文案与 **USD / CNY** 币种。
   - 支持 `USD` / `CNY` 折算，基于近 14 天实际使用的模型自动识别订阅方案（`Jio AI Pro`、`Google AI Pro`、`Ultra 5x`、`Ultra 20x`），也支持手动选择 `Free` 或自定义月费进行回本对比。
 - **子代理与 Swarm 动态排序及 Top-5 折叠**：
@@ -259,9 +267,9 @@ node --test tests/parser.test.mjs
   - 当当前会话包含关联的 Antigravity 支线问题时，在当前会话（Tab 1）底部自动展示独立的 **支线问题（Side Questions）** 汇总卡片（无支线时自动隐藏），从 `conversation_summaries.db`（`conversation_parents` 与 Protobuf `raw_summary` `field 15.17`/`15.18`）提取官方支线标题，按实时活跃度排序并在超过 5 条时默认折叠展示 **Top 5**（支持展开为 **`400px` 可滚动列表**且在实时轮询中保持滚动位置）。
   - 对每条支线严格执行分支去重（剔除克隆自主对话的历史步骤与父 `botId`），仅汇总支线自身的增量步数、Token、缓存命中率与费用，且不污染主会话总计与结账收工票根。
   - 每行内置一键 **`↗ 打开会话`** 按钮直接在 Antigravity 中打开该支线对话；点击整行可在 Token Monitor 面板内独立查看详情，配合 **`支线问题`** 徽章、**`支线独立计费`** 费用隔离及顶部 **`← 返回主对话`** 横幅按钮。
-- **每日同步官方模型、价格与汇率（Google Markdoc + Gemini 4 1M 统一单价）**：
+- **每日同步官方模型、价格与汇率（Google Markdoc + Gemini 元素系 1M 统一单价）**：
   - 每天首次打开面板时自动同步现役模型单价与实时 `USD / CNY` 汇率（支持 `ai.google.dev` Google Markdoc `<noscript><pre>` 页面提取、`models.dev`、`litellm` 兜底及欧洲央行参考汇率，落盘至 `pricing_cache.json` `v3` 并支持 `v1`/`v2` 无损自动修复迁移），支持离线缓存回退（`8s` 超时）与 **`↻ 立即同步`** 按钮。
-  - 内置 Gemini 4 标准付费档费率采用 1M 统一上下文单价（`longContextTier: false`）与 95% 缓存折扣（`Gemini 4 Neon` `$3.00`/`$0.15`/`$15.00`、`Gemini 4 Carbon`/`Argon` `$2.00`/`$0.10`/`$10.00`、`Gemini 4 Hydrogen` `$1.50`/`$0.075`/`$7.50`），`Gemini 3.1 Pro` 保留 `>200k` 阶梯（`×2` / `×1.5`）。
+  - 内置 Gemini 元素系标准付费档费率采用 1M 统一上下文单价（`longContextTier: false`）与 95% 缓存折扣（`Gemini Neon` `$3.00`/`$0.15`/`$15.00`、`Gemini Carbon`/`Argon` `$2.00`/`$0.10`/`$10.00`、`Gemini Hydrogen`/`Helium` `$1.50`/`$0.075`/`$7.50`），`Gemini 3.1 Pro` 保留 `>200k` 阶梯（`×2` / `×1.5`）。
   - 手动修改过的模型单价（带 `*` 标记）与手动固定汇率始终优先于自动同步值；展开下方费率表后可直接点击任意模型行切换编辑。
 - **多周期历史统计与分支去重**：
   - 支持查看 **今日**（24 小时分时）、**近 7 天**、**近 30 天** 与 **全部历史** 用量趋势，概览 KPI 采用双行摘要展示（含已归档会话数与日均/输出用量），柱状图左侧固定显示紧凑 Y 轴刻度并支持鼠标按住横向拖动与滚轮横滑；周期模型明细表同样按规范名称合并展示（悬停提示显示合并的原始 slug），内置分模型 **`命中率`（`Hit %`）** 列（位于 `缓存` 列右侧，悬停显示 `缓存读取 / 总输入 (%)`）并支持点击 **总计 / 费用** 列头排序。
@@ -285,7 +293,7 @@ node --test tests/parser.test.mjs
 
 **方式一 — 下载 Release 压缩包**
 
-前往 [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) 下载 `agy-token-monitor-v0.5.5.zip`，将其中的 `agy-token-monitor` 文件夹解压至：
+前往 [GitHub Releases](https://github.com/JefferyL1ang/agy-token-monitor/releases) 下载 `agy-token-monitor-v0.5.6.zip`，将其中的 `agy-token-monitor` 文件夹解压至：
 - Windows：`%USERPROFILE%\.gemini\config\plugins\agy-token-monitor`
 - macOS / Linux：`~/.gemini/config/plugins/agy-token-monitor`
 

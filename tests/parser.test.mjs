@@ -720,8 +720,15 @@ test('<USER_SETTINGS_CHANGE> timeline and transcript_full.jsonl fallback + stat 
 // [MODIFIED BEGIN] 2026-11-19 13:40:17
 // Description: Assert Scheme A canonical byModel labels and rawModels preservation.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update canonical byModel label assertion to unnumbered 'Gemini Carbon' for v0.5.6.
+// ============================================================================
     const byModelNames = res.totals.byModel.map((m) => m.model).sort();
-    assert.deepEqual(byModelNames, ['Gemini 3.8 Flash', 'Gemini 4 Carbon']);
+    assert.deepEqual(byModelNames, ['Gemini 3.8 Flash', 'Gemini Carbon']);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     const rawModelsFlat = res.totals.byModel.flatMap((m) => m.rawModels || []).sort();
     assert.deepEqual(rawModelsFlat, ['gemini-2.5-pro', 'gemini-3.8-flash']);
 // ============================================================================
@@ -892,7 +899,14 @@ test('active per-model pricing (incl. Claude Opus/Sonnet 5.5), overrides, CNY co
 // [MODIFIED BEGIN] 2026-11-19 12:06:21
 // Description: Update expected catalog length to 10 with first-class gemini-4-neon.
 // ============================================================================
-  assert.equal(MODEL_PRICING_CATALOG.length, 10);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update expected MODEL_PRICING_CATALOG length from 10 to 11 with first-class gemini-4-helium.
+// ============================================================================
+  assert.equal(MODEL_PRICING_CATALOG.length, 11);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   assert.equal(resolveModelProfile('Gemini 3.1 Pro (High)').id, 'gemini-3.1-pro');
   assert.equal(resolveModelProfile('Gemini 4 Neon (High)').id, 'gemini-4-neon');
 // ============================================================================
@@ -1257,29 +1271,38 @@ test('main.mjs --standalone serves /api/snapshot, etag caching, and /api/prefs p
   const fakeHome = join(root, 'home');
   mkdirSync(fakeHome, { recursive: true });
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:14:25
+// Description: Use relative recent timestamps instead of hardcoded 2026-11-16 so
+// the 30d rolling archivedConversationsCount assertion never drifts past 30 days.
+// ============================================================================
   const convId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const baseMs = Date.now() - 60_000;
   writeConversation(appData, convId, {
     compactLines: [
       {
         step_index: 0,
         type: 'USER_INPUT',
         status: 'DONE',
-        created_at: '2026-11-16T08:00:00Z',
+        created_at: new Date(baseMs).toISOString(),
         content: '<USER_REQUEST>Test standalone sidecar</USER_REQUEST>',
       },
       {
         step_index: 1,
         type: 'PLANNER_RESPONSE',
         status: 'DONE',
-        created_at: '2026-11-16T08:00:01Z',
+        created_at: new Date(baseMs + 1000).toISOString(),
         input_tokens: 3000,
         cache_read_tokens: 9000,
         output_tokens: 400,
         tool_calls: [],
       },
     ],
-    mtimeMs: Date.parse('2026-11-16T08:00:03Z'),
+    mtimeMs: baseMs + 3000,
   });
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:14:25
+// ============================================================================
 
   const __dirname = dirname(fileURLToPath(import.meta.url));
   const mainPath = join(__dirname, '..', 'sidecars', 'monitor_pane', 'main.mjs');
@@ -1469,7 +1492,14 @@ test('main.mjs --standalone serves /api/snapshot, etag caching, and /api/prefs p
 // [MODIFIED BEGIN] 2026-11-19 12:06:21
 // Description: Update expected runtime pricingCatalog length to 10 (with gemini-4-neon).
 // ============================================================================
-    assert.equal(snap3.pricingCatalog.length, 10);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update expected runtime pricingCatalog length from 10 to 11 (with gemini-4-helium).
+// ============================================================================
+    assert.equal(snap3.pricingCatalog.length, 11);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 12:06:21
 // ============================================================================
@@ -1977,7 +2007,14 @@ test('SQLite conversations/<id>.db + conversation_summaries.db telemetry, compac
 // Description: Assert Scheme A canonical byModel labels, rawModels arrays, and
 // historical 11/13-14 Gemini Flash preservation when displayModel is Gemini Flash.
 // ============================================================================
-    assert.equal(rHybrid.totals.byModel[0].model, 'Gemini 4 Carbon');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update canonical byModel label assertions to unnumbered 'Gemini Carbon' for v0.5.6.
+// ============================================================================
+    assert.equal(rHybrid.totals.byModel[0].model, 'Gemini Carbon');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.equal(rHybrid.totals.byModel[0].profileId, 'gemini-4-carbon');
     assert.deepEqual(rHybrid.totals.byModel[0].rawModels, ['gemini-4-carbon', 'gemini-4-carbon-high']);
     assert.equal(rHybrid.totals.byModel[0].totalTokens, 119000 + 206000 + 5500);
@@ -2009,7 +2046,14 @@ test('SQLite conversations/<id>.db + conversation_summaries.db telemetry, compac
     assert.equal(global.periods.today.conversationsCount, 2);
     const modelsToday = global.periods.today.byModel.map((m) => m.model);
     assert.equal(modelsToday.includes('Auto'), false);
-    assert.deepEqual(modelsToday.sort(), ['Gemini 3.8 Flash', 'Gemini 4 Carbon']);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update today byModel label assertion to unnumbered 'Gemini Carbon' for v0.5.6.
+// ============================================================================
+    assert.deepEqual(modelsToday.sort(), ['Gemini 3.8 Flash', 'Gemini Carbon']);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     const flashToday = global.periods.today.byModel.find((m) => m.profileId === 'gemini-3-8-flash');
     assert.deepEqual(flashToday?.rawModels, ['gemini-flash-worker-agy']);
 // ============================================================================
@@ -2769,7 +2813,14 @@ test('forked conversations deduplicate cloned parent steps in Tab 1 & Tab 2 whil
 // [MODIFIED BEGIN] 2026-11-19 13:40:17
 // Description: Assert Scheme A canonical label 'Gemini 4 Argon' and rawModels on Tab 2 byModel.
 // ============================================================================
-    assert.equal(g1.periods.all.byModel[0].model, 'Gemini 4 Argon');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update canonical Tab 2 byModel label assertion to unnumbered 'Gemini Argon' for v0.5.6.
+// ============================================================================
+    assert.equal(g1.periods.all.byModel[0].model, 'Gemini Argon');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.equal(g1.periods.all.byModel[0].profileId, 'gemini-4-argon');
     assert.deepEqual(g1.periods.all.byModel[0].rawModels, ['gemini-4-argon-high']);
 // ============================================================================
@@ -3501,7 +3552,14 @@ test('standalone HTTP E2E: POST /api/sync-pricing, dynamic & gemini-3.1-pro over
 // [MODIFIED BEGIN] 2026-11-19 12:06:21
 // Description: Update expected initial snapshot pricingCatalog length to 10 (with gemini-4-neon).
 // ============================================================================
-    assert.equal(snap1.pricingCatalog.length, 10);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update expected initial snapshot pricingCatalog length from 10 to 11 (with gemini-4-helium).
+// ============================================================================
+    assert.equal(snap1.pricingCatalog.length, 11);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 12:06:21
 // ============================================================================
@@ -3690,11 +3748,16 @@ test('built-in MODEL_PRICING_CATALOG orders Gemini series top-to-bottom by perfo
 // [MODIFIED BEGIN] 2026-11-19 12:06:21
 // Description: Include first-class gemini-4-neon between Carbon and Argon in MODEL_PRICING_CATALOG order checks.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Include first-class gemini-4-helium between Hydrogen and 3.1 Pro in MODEL_PRICING_CATALOG order checks.
+// ============================================================================
   assert.deepEqual(geminiIds, [
     'gemini-4-carbon',
     'gemini-4-neon',
     'gemini-4-argon',
     'gemini-4-hydrogen',
+    'gemini-4-helium',
     'gemini-3.1-pro',
     'gemini-3-8-flash',
   ]);
@@ -3705,6 +3768,7 @@ test('built-in MODEL_PRICING_CATALOG orders Gemini series top-to-bottom by perfo
       'gemini-4-neon',
       'gemini-4-argon',
       'gemini-4-hydrogen',
+      'gemini-4-helium',
       'gemini-3.1-pro',
       'gemini-3-8-flash',
       'claude-opus-5-5',
@@ -3713,6 +3777,9 @@ test('built-in MODEL_PRICING_CATALOG orders Gemini series top-to-bottom by perfo
       'auto',
     ],
   );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 12:06:21
 // ============================================================================
@@ -3843,11 +3910,16 @@ test('pricing_sync discovers 3.5-3.7 Flash models sorted by capability and resol
 // [MODIFIED BEGIN] 2026-11-19 12:06:21
 // Description: Include gemini-4-neon in runtime catalog Gemini series order check.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Include gemini-4-helium between Hydrogen and 3.1 Pro in runtime catalog Gemini series order check.
+// ============================================================================
     assert.deepEqual(geminiIds, [
       'gemini-4-carbon',
       'gemini-4-neon',
       'gemini-4-argon',
       'gemini-4-hydrogen',
+      'gemini-4-helium',
       'gemini-3.1-pro',
       'gemini-3-8-flash',
       'gemini-3.7-flash',
@@ -3855,6 +3927,9 @@ test('pricing_sync discovers 3.5-3.7 Flash models sorted by capability and resol
       'gemini-3.5-flash',
       'gemini-3.5-flash-lite',
     ]);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 12:06:21
 // ============================================================================
@@ -6200,11 +6275,18 @@ test('v0.2.6 slot-roll motion, child badge, DOM/I18N safety, and private maintai
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump current manifest version assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-  // Manifests bumped to 0.5.5 without comment corruption
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump manifest version assertions from 0.5.5 to 0.5.6.
+// ============================================================================
+  // Manifests bumped to 0.5.6 without comment corruption
   const pluginJson = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf-8'));
   const packageJson = JSON.parse(readFileSync(join(paneDir, 'package.json'), 'utf-8'));
-  assert.equal(pluginJson.version, '0.5.5');
-  assert.equal(packageJson.version, '0.5.5');
+  assert.equal(pluginJson.version, '0.5.6');
+  assert.equal(packageJson.version, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -6514,18 +6596,25 @@ test('v0.2.7 Zero-Layout-Shift (CLS = 0) CSS, app.js memoization, sparkline key,
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump current manifest, fallback version (main.mjs, release_updater.mjs, app.js), and documentation assertions from 0.5.4 to 0.5.5.
 // ============================================================================
-  // Version & docs consistency for current v0.5.5 release
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump current manifest, fallback version (main.mjs, release_updater.mjs, app.js), and documentation assertions from 0.5.5 to 0.5.6.
+// ============================================================================
+  // Version & docs consistency for current v0.5.6 release
   const pluginJson = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf-8'));
   const packageJson = JSON.parse(readFileSync(join(paneDir, 'package.json'), 'utf-8'));
-  assert.equal(pluginJson.version, '0.5.5');
-  assert.equal(packageJson.version, '0.5.5');
-  assert.equal(pluginJson.description.includes('v0.5.5 beta'), true);
-  assert.equal(packageJson.description.includes('v0.5.5 beta'), true);
-  assert.equal(mainSource.includes("return '0.5.5'"), true);
-  assert.equal(releaseUpdaterSource.includes(": '0.5.5'"), true);
-  assert.equal(appSource.includes("'0.5.5'"), true);
-  assert.equal(skillMd.includes('# Token Monitor (v0.5.5 Beta)'), true);
-  assert.equal(readmeMd.includes('agy-token-monitor-v0.5.5.zip'), true);
+  assert.equal(pluginJson.version, '0.5.6');
+  assert.equal(packageJson.version, '0.5.6');
+  assert.equal(pluginJson.description.includes('v0.5.6 beta'), true);
+  assert.equal(packageJson.description.includes('v0.5.6 beta'), true);
+  assert.equal(mainSource.includes("return '0.5.6'"), true);
+  assert.equal(releaseUpdaterSource.includes(": '0.5.6'"), true);
+  assert.equal(appSource.includes("'0.5.6'"), true);
+  assert.equal(skillMd.includes('# Token Monitor (v0.5.6 Beta)'), true);
+  assert.equal(readmeMd.includes('agy-token-monitor-v0.5.6.zip'), true);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -7605,7 +7694,14 @@ test('v0.2.8 createSystemProxyManager lifecycle, TTL cache, restore-before-set o
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Update standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-    assert.equal(snap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update standalone /api/snapshot appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+    assert.equal(snap.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -8253,8 +8349,15 @@ test('v0.2.8 toast tones, I18N update error parity, static hygiene, SQLite invar
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump current manifest version assertions in v0.2.8 hygiene test from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(pluginJson.version, '0.5.5');
-  assert.equal(packageJson.version, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump current manifest version assertions in v0.2.8 hygiene test from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(pluginJson.version, '0.5.6');
+  assert.equal(packageJson.version, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -8548,7 +8651,14 @@ test('v0.2.8 headless Node VM behavioral tests: formatUpdateErrorMessage, showTo
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Update getCurrentAppVersion fallback assertion in v0.2.8 VM test from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update getCurrentAppVersion fallback assertion in v0.2.8 VM test from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -9613,7 +9723,14 @@ test('v0.2.9 receipt.js VM unit tests (view-model, formatting, mock canvas, PNG 
   assert.equal(vmZhCompact.totalRow.label, '会话合计');
   assert.equal(vmZhCompact.serialCode, 'AGY-1118-046');
   assert.equal(vmZhCompact.suggestedFilename, 'AGY-1118-046.png');
-  assert.equal(vmZhCompact.metaRows.find((r) => r.key === 'primaryModel').value, 'Gemini 4 Argon');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update receipt.js primaryModel label assertion to unnumbered 'Gemini Argon' for v0.5.6.
+// ============================================================================
+  assert.equal(vmZhCompact.metaRows.find((r) => r.key === 'primaryModel').value, 'Gemini Argon');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 
   // en / USD / all / compact (8 children -> top 5 + '+3 Others' + 'Subagents Subtotal')
   const vmEnCompact = api.buildReceiptViewModel(
@@ -10112,7 +10229,14 @@ test('v0.2.9 frontend static hygiene, CSS/HTML contracts, I18N parity, banned-te
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump createReleaseUpdater default currentVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(defaultUpdater.getPublicStatus().currentVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump createReleaseUpdater default currentVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(defaultUpdater.getPublicStatus().currentVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -11735,7 +11859,14 @@ test('v0.3.0 live TCP CONNECT proxy half-open blackhole E2E recovery + release_u
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-      assert.equal(snap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump standalone /api/snapshot appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+      assert.equal(snap.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -11821,7 +11952,14 @@ test('v0.3.0 live TCP CONNECT proxy half-open blackhole E2E recovery + release_u
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump standalone /api/check-update appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-      assert.equal(checkBody.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump standalone /api/check-update appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+      assert.equal(checkBody.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -12170,7 +12308,14 @@ test('v0.3.0 headless Node VM Settings tooltip proxy diagnostics and static I18N
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump getCurrentAppVersion fallback assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -12822,7 +12967,14 @@ test('v0.3.2 constant 43-char SHA-256 base64url /api/snapshot etag prevents HTTP
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Update v0.3.2 ETag test standalone appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-      assert.equal(snap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.3.2 ETag test standalone appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+      assert.equal(snap.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -13083,10 +13235,14 @@ test('v0.4.0 Gemini 4 Neon & Orchestrator (Neon) unification across parser, pric
       { currency: 'USD' },
       { lang: 'en', scope: 'today', detailMode: 'compact' },
     );
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update receipt.js Neon and Carbon label assertions to unnumbered 'Gemini Neon' and 'Gemini Carbon' for v0.5.6.
+// ============================================================================
     assert.equal(
       vmReceipt.metaRows.find((r) => r.key === 'primaryModel')?.value,
-      'Gemini 4 Neon',
-      `receipt.js must format ${modelCase.model} as Gemini 4 Neon`,
+      'Gemini Neon',
+      `receipt.js must format ${modelCase.model} as Gemini Neon`,
     );
   }
 
@@ -13111,7 +13267,10 @@ test('v0.4.0 Gemini 4 Neon & Orchestrator (Neon) unification across parser, pric
     { currency: 'USD' },
     { lang: 'en', scope: 'today', detailMode: 'compact' },
   );
-  assert.equal(carbonVm.metaRows.find((r) => r.key === 'primaryModel')?.value, 'Gemini 4 Carbon');
+  assert.equal(carbonVm.metaRows.find((r) => r.key === 'primaryModel')?.value, 'Gemini Carbon');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 
   // 6. pixel_office.js resolveCatArchetype maps Neon slugs to 'gemini-4-neon'
   assert.equal(pixelApi.resolveCatArchetype('gemini-pro-orchestrator-neon').id, 'gemini-4-neon');
@@ -13214,7 +13373,14 @@ test('v0.4.0 pixel_office.js engine: 10 archetypes, 160-sprite cache (32x32/24x2
   assert.ok(api, 'pixel_office.js must attach TokenMonitorPixelOffice');
   assert.equal(sandbox.module.exports, api, 'pixel_office.js must also populate module.exports');
   assert.equal(api.MAX_SUBAGENTS, 8);
-  assert.equal(api.MODEL_ARCHETYPES.length, 10);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update pixel_office MODEL_ARCHETYPES count from 10 to 11 for first-class Helium archetype.
+// ============================================================================
+  assert.equal(api.MODEL_ARCHETYPES.length, 11);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   assert.equal(Object.isFrozen(api.MODEL_ARCHETYPES), true);
 
   // 1. resolveCatArchetype across all 9 active models + aliases + Auto/empty
@@ -13260,7 +13426,11 @@ test('v0.4.0 pixel_office.js engine: 10 archetypes, 160-sprite cache (32x32/24x2
     );
   }
 
-  // 2. ensureSpriteCache creates 160 sprites (10 * 2 * 4 * 2) with 32x32 Main and 24x24 Sub dimensions
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update pixel_office sprite cache count from 160 (80/80) to 176 (88/88) for 11 archetypes.
+// ============================================================================
+  // 2. ensureSpriteCache creates 176 sprites (11 * 2 * 4 * 2) with 32x32 Main and 24x24 Sub dimensions
   const createdCanvases = [];
   const spriteFactory = (w, h) => {
     const c = createMockCanvas(w, h);
@@ -13268,11 +13438,11 @@ test('v0.4.0 pixel_office.js engine: 10 archetypes, 160-sprite cache (32x32/24x2
     return c;
   };
   const spritePack1 = api.ensureSpriteCache(spriteFactory);
-  assert.equal(spritePack1.size, 160);
-  assert.equal(spritePack1.cache.size, 160);
+  assert.equal(spritePack1.size, 176);
+  assert.equal(spritePack1.cache.size, 176);
   assert.equal(spritePack1.mainSize, 32);
   assert.equal(spritePack1.subSize, 24);
-  assert.equal(createdCanvases.length, 160);
+  assert.equal(createdCanvases.length, 176);
 
   let mainCount = 0;
   let subCount = 0;
@@ -13288,13 +13458,16 @@ test('v0.4.0 pixel_office.js engine: 10 archetypes, 160-sprite cache (32x32/24x2
       assert.equal(spriteCanvas.height, 24);
     }
   }
-  assert.equal(mainCount, 80);
-  assert.equal(subCount, 80);
+  assert.equal(mainCount, 88);
+  assert.equal(subCount, 88);
 
   // Subsequent call with same factory hits cache without re-baking
   const spritePack2 = api.ensureSpriteCache(spriteFactory);
   assert.equal(spritePack2.cache, spritePack1.cache);
-  assert.equal(createdCanvases.length, 160);
+  assert.equal(createdCanvases.length, 176);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 
   // 3. detectDarkTheme precedence (--tm-bg -> data-theme -> matchMedia)
   cssBgValue = '#0f172a';
@@ -13735,7 +13908,14 @@ test('v0.4.0 backend DEFAULT_PREFS.pixelOfficeCollapsed, child activeToolLabel, 
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.4.0 backend standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-      assert.equal(initialSnap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.4.0 backend standalone /api/snapshot appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+      assert.equal(initialSnap.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -14609,7 +14789,14 @@ test('v0.4.0 update modal nested markdown & section filtering, Pixel Office VM i
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.4.0 VM getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.4.0 VM getCurrentAppVersion fallback assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -14788,7 +14975,14 @@ test('v0.4.0 update modal nested markdown & section filtering, Pixel Office VM i
   const portrait = inspector.querySelector('.pixel-inspector-portrait');
   assert.equal(portrait?.width, 96);
   assert.equal(portrait?.height, 96);
-  assert.equal(inspector.textContent.includes('Gemini 4 Neon'), true);
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update pixel inspector text assertion to unnumbered 'Gemini Neon' for v0.5.6.
+// ============================================================================
+  assert.equal(inspector.textContent.includes('Gemini Neon'), true);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-23 22:16:09
@@ -14885,7 +15079,14 @@ test('v0.4.0-r2 Test 1: worker attribution, display-first normalization, Neon en
 // ============================================================================
   const pricing = resolveModelPricing('gemini-flash-worker-agy', DEFAULT_PREFS);
   assert.equal(pricing.profileId, 'gemini-4-hydrogen');
-  assert.equal(pricing.profileLabel, 'Gemini 4 Hydrogen');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update resolveModelPricing profileLabel assertion to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+  assert.equal(pricing.profileLabel, 'Gemini Hydrogen');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   assert.equal(pricing.usdInputPer1M, 1.5);
   assert.equal(pricing.usdCachedPer1M, 0.075);
   assert.equal(pricing.usdOutputPer1M, 7.5);
@@ -15033,10 +15234,17 @@ test('v0.4.0-r2 Test 1: worker attribution, display-first normalization, Neon en
     { currency: 'USD' },
     { lang: 'en', scope: 'today', detailMode: 'compact' },
   );
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update workerReceipt primaryModel assertion to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
   assert.equal(
     workerReceipt.metaRows.find((r) => r.key === 'primaryModel')?.value,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   const flashReceipt = sandbox.TokenMonitorReceipt.buildReceiptViewModel(
     {
       conversationId: '04020001-0000-4000-8000-000000000002',
@@ -15277,34 +15485,38 @@ test('v0.4.0-r2 Test 2: Scheme A canonical byModel merging, unknown model isolat
     const res = analyzeConversation(coordId, { appDataDirs: [appData], disableAgentApi: true });
     assert.ok(res);
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.4.0-r2 Test 2 canonical byModel/mainOnlyByModel label assertions to unnumbered Carbon/Hydrogen/Neon for v0.5.6.
+// ============================================================================
     // Tab 1 withChildren byModel: 5 clean rows (4 canonical + 1 unknown gemini-5-quantum, ZERO 'Auto' merge)
     assert.equal(res.totals.byModel.length, 5);
     assert.deepEqual(
       res.totals.byModel.map((r) => r.model).sort(),
-      ['Gemini 3.8 Flash', 'Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Gemini 4 Neon', 'gemini-5-quantum'],
+      ['Gemini 3.8 Flash', 'Gemini Carbon', 'Gemini Hydrogen', 'Gemini Neon', 'gemini-5-quantum'],
     );
     const byModelByName = new Map(res.totals.byModel.map((r) => [r.model, r]));
 
-    assert.equal(byModelByName.get('Gemini 4 Neon').profileId, 'gemini-4-neon');
-    assert.deepEqual(byModelByName.get('Gemini 4 Neon').rawModels, [
+    assert.equal(byModelByName.get('Gemini Neon').profileId, 'gemini-4-neon');
+    assert.deepEqual(byModelByName.get('Gemini Neon').rawModels, [
       'gemini-4-neon',
       'gemini-pro-orchestrator-neon',
     ]);
-    assert.equal(byModelByName.get('Gemini 4 Neon').totalTokens, 8300);
+    assert.equal(byModelByName.get('Gemini Neon').totalTokens, 8300);
 
-    assert.equal(byModelByName.get('Gemini 4 Carbon').profileId, 'gemini-4-carbon');
-    assert.deepEqual(byModelByName.get('Gemini 4 Carbon').rawModels, [
+    assert.equal(byModelByName.get('Gemini Carbon').profileId, 'gemini-4-carbon');
+    assert.deepEqual(byModelByName.get('Gemini Carbon').rawModels, [
       'gemini-4-carbon',
       'gemini-pro-orchestrator',
     ]);
-    assert.equal(byModelByName.get('Gemini 4 Carbon').totalTokens, 20900);
+    assert.equal(byModelByName.get('Gemini Carbon').totalTokens, 20900);
 
-    assert.equal(byModelByName.get('Gemini 4 Hydrogen').profileId, 'gemini-4-hydrogen');
-    assert.deepEqual(byModelByName.get('Gemini 4 Hydrogen').rawModels, [
+    assert.equal(byModelByName.get('Gemini Hydrogen').profileId, 'gemini-4-hydrogen');
+    assert.deepEqual(byModelByName.get('Gemini Hydrogen').rawModels, [
       'gemini-4-hydrogen',
       'gemini-flash-worker-agy',
     ]);
-    assert.equal(byModelByName.get('Gemini 4 Hydrogen').totalTokens, 27200);
+    assert.equal(byModelByName.get('Gemini Hydrogen').totalTokens, 27200);
 
     assert.equal(byModelByName.get('Gemini 3.8 Flash').profileId, 'gemini-3-8-flash');
     assert.deepEqual(byModelByName.get('Gemini 3.8 Flash').rawModels, ['gemini-flash-worker-agy']);
@@ -15321,8 +15533,11 @@ test('v0.4.0-r2 Test 2: Scheme A canonical byModel merging, unknown model isolat
     // Tab 1 mainOnlyByModel isolates main coordinator rows (excludes child-only Gemini 3.8 Flash)
     assert.deepEqual(
       res.totals.mainOnlyByModel.map((r) => r.model).sort(),
-      ['Gemini 4 Carbon', 'Gemini 4 Hydrogen', 'Gemini 4 Neon', 'gemini-5-quantum'],
+      ['Gemini Carbon', 'Gemini Hydrogen', 'Gemini Neon', 'gemini-5-quantum'],
     );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     const mainQuantum = res.totals.mainOnlyByModel.find((r) => r.model === 'gemini-5-quantum');
     assert.equal(mainQuantum.totalTokens, 1050);
 
@@ -15385,26 +15600,33 @@ test('v0.4.0-r2 Test 2: Scheme A canonical byModel merging, unknown model isolat
       const rows = global.periods[periodKey].byModel;
       assert.equal(rows.length, 5);
       const map = new Map(rows.map((r) => [r.model, r]));
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update Tab 2 period byModel label assertions to unnumbered Carbon/Hydrogen/Neon for v0.5.6.
+// ============================================================================
       assert.deepEqual([...map.keys()].sort(), [
         'Gemini 3.8 Flash',
-        'Gemini 4 Carbon',
-        'Gemini 4 Hydrogen',
-        'Gemini 4 Neon',
+        'Gemini Carbon',
+        'Gemini Hydrogen',
+        'Gemini Neon',
         'gemini-5-quantum',
       ]);
-      assert.deepEqual(map.get('Gemini 4 Neon').rawModels, [
+      assert.deepEqual(map.get('Gemini Neon').rawModels, [
         'gemini-4-neon',
         'gemini-pro-orchestrator-neon',
       ]);
-      assert.deepEqual(map.get('Gemini 4 Carbon').rawModels, [
+      assert.deepEqual(map.get('Gemini Carbon').rawModels, [
         'gemini-4-carbon',
         'gemini-pro-orchestrator',
       ]);
-      assert.deepEqual(map.get('Gemini 4 Hydrogen').rawModels, [
+      assert.deepEqual(map.get('Gemini Hydrogen').rawModels, [
         'gemini-4-hydrogen',
         'gemini-flash-worker-agy',
       ]);
-      assert.equal(map.get('Gemini 4 Hydrogen').totalTokens, 27200);
+      assert.equal(map.get('Gemini Hydrogen').totalTokens, 27200);
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
       assert.deepEqual(map.get('Gemini 3.8 Flash').rawModels, ['gemini-flash-worker-agy']);
       assert.equal(map.get('Gemini 3.8 Flash').totalTokens, 2100);
       assert.equal(map.get('gemini-5-quantum').profileId, 'auto');
@@ -15643,7 +15865,14 @@ test('v0.4.0-r2 Test 3: round-scoped Pixel Office filtering (selectRoundChildren
     assert.deepEqual(analyzed.userTurnTimestampsMs, [u1, u2]);
     assert.equal(analyzed.children[0].createdAtMs, u2 + 2000);
     assert.equal(analyzed.children[0].rawModel, 'gemini-flash-worker-agy');
-    assert.equal(analyzed.children[0].modelLabel, 'Gemini 4 Hydrogen');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update child modelLabel assertion to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+    assert.equal(analyzed.children[0].modelLabel, 'Gemini Hydrogen');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -17573,7 +17802,11 @@ test('v0.4.1 Side Questions protobuf/SQLite discovery, fork-deduped incremental 
     assert.equal(firstSq.status, 'GENERATING');
     assert.equal(firstSq.generatingSinceMs, baseMs + 125_000);
     assert.equal(firstSq.title, sqBTitle);
-    assert.equal(firstSq.model, 'Gemini 4 Hydrogen');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update side question model label assertions to unnumbered 'Gemini Hydrogen' and 'Gemini Carbon' for v0.5.6.
+// ============================================================================
+    assert.equal(firstSq.model, 'Gemini Hydrogen');
     assert.equal(firstSq.stepsCount, 1);
     assert.equal(firstSq.inputUncachedTokens, 30_000);
     assert.equal(firstSq.cacheReadTokens, 10_000);
@@ -17587,7 +17820,10 @@ test('v0.4.1 Side Questions protobuf/SQLite discovery, fork-deduped incremental 
     assert.equal(secondSq.conversationId, sqA);
     assert.equal(secondSq.status, 'IDLE');
     assert.equal(secondSq.title, sqATitle);
-    assert.equal(secondSq.model, 'Gemini 4 Carbon');
+    assert.equal(secondSq.model, 'Gemini Carbon');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.equal(secondSq.stepsCount, 1);
     assert.equal(secondSq.inputUncachedTokens, 5_000);
     assert.equal(secondSq.cacheReadTokens, 15_000);
@@ -18143,7 +18379,14 @@ test('v0.4.1 headless VM Side Questions card (Top-5 fold, one-click open stopPro
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.4.1 VM getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(exports.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.4.1 VM getCurrentAppVersion fallback assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(exports.getCurrentAppVersion(), '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -18713,8 +18956,15 @@ test('v0.4.1 headless VM Side Questions card (Top-5 fold, one-click open stopPro
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump manifest version assertions in v0.4.1 static hygiene block from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(JSON.parse(pluginJsonRaw).version, '0.5.5');
-  assert.equal(JSON.parse(packageJsonRaw).version, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump manifest version assertions in v0.4.1 static hygiene block from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(JSON.parse(pluginJsonRaw).version, '0.5.6');
+  assert.equal(JSON.parse(packageJsonRaw).version, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -20566,7 +20816,14 @@ test('v0.5.3 backend COLLAPSIBLE_CARD_IDS, DEFAULT_PREFS.collapsedCards, sanitiz
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.5.3 backend standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-      assert.equal(legacySnap.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.5.3 backend standalone /api/snapshot appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+      assert.equal(legacySnap.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -21965,19 +22222,33 @@ test('v0.5.4 backend VALID_MODEL_NAME_MODES, DEFAULT_PREFS.modelNameMode, /api/p
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.5.4 backend standalone /api/snapshot appVersion assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-      assert.equal(snapCanon.appVersion, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.5.4 backend standalone /api/snapshot appVersion assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+      assert.equal(snapCanon.appVersion, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
       assert.equal(snapCanon.prefs.modelNameMode, 'canonical');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 standalone /api/snapshot canonical label assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
       assert.deepEqual(
         snapCanon.current.totals.byModel.map((r) => r.model).sort(),
-        ['Claude Opus 5.5', 'Gemini 4 Hydrogen'],
+        ['Claude Opus 5.5', 'Gemini Hydrogen'],
       );
       assert.deepEqual(
         snapCanon.global.periods.all.byModel.map((r) => r.model).sort(),
-        ['Claude Opus 5.5', 'Gemini 4 Hydrogen'],
+        ['Claude Opus 5.5', 'Gemini Hydrogen'],
       );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
       const etagCanon = snapCanon.etag;
 
       // 2. /api/prefs rejects invalid strings & non-string types with HTTP 400
@@ -22100,10 +22371,17 @@ test('v0.5.4 backend VALID_MODEL_NAME_MODES, DEFAULT_PREFS.modelNameMode, /api/p
       assert.equal(snapBack.unchanged, false);
       assert.notEqual(snapBack.etag, etagRouted);
       assert.equal(snapBack.prefs.modelNameMode, 'canonical');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 standalone round-trip canonical label assertion to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
       assert.deepEqual(
         snapBack.current.totals.byModel.map((r) => r.model).sort(),
-        ['Claude Opus 5.5', 'Gemini 4 Hydrogen'],
+        ['Claude Opus 5.5', 'Gemini Hydrogen'],
       );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     } finally {
       await stopChild(child1);
       await stopChild(child2);
@@ -22352,16 +22630,20 @@ test('v0.5.4 Tab 1 analyzeConversation canonical merge vs routed split, exact 1e
       disableAgentApi: true,
     });
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 Tab 1 canonical/profileLabel/child/sideQuestion/receipt assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
     // 1. Canonical mode merges into 2 families; routed mode splits into 4 exact slugs
     assert.deepEqual(
       canonicalRes.totals.byModel.map((r) => r.model).sort(),
-      ['Claude Opus 5.5', 'Gemini 4 Hydrogen'],
+      ['Claude Opus 5.5', 'Gemini Hydrogen'],
     );
     assert.deepEqual(
       canonicalRes.totals.mainOnlyByModel.map((r) => r.model).sort(),
-      ['Claude Opus 5.5', 'Gemini 4 Hydrogen'],
+      ['Claude Opus 5.5', 'Gemini Hydrogen'],
     );
-    const canonHydro = canonicalRes.totals.byModel.find((r) => r.model === 'Gemini 4 Hydrogen');
+    const canonHydro = canonicalRes.totals.byModel.find((r) => r.model === 'Gemini Hydrogen');
     const canonOpus = canonicalRes.totals.byModel.find((r) => r.model === 'Claude Opus 5.5');
     assert.deepEqual(canonHydro.rawModels, ['gemini-4-hydrogen', 'gemini-flash-worker-agy']);
     assert.deepEqual(canonOpus.rawModels, ['claude-opus-5-5-high', 'claude-opus-5-5-low']);
@@ -22383,10 +22665,13 @@ test('v0.5.4 Tab 1 analyzeConversation canonical merge vs routed split, exact 1e
 
     const routedBySlug = new Map(routedRes.totals.byModel.map((r) => [r.model, r]));
     assert.equal(routedBySlug.get('gemini-flash-worker-agy').profileId, 'gemini-4-hydrogen');
-    assert.equal(routedBySlug.get('gemini-flash-worker-agy').profileLabel, 'Gemini 4 Hydrogen');
+    assert.equal(routedBySlug.get('gemini-flash-worker-agy').profileLabel, 'Gemini Hydrogen');
     assert.deepEqual(routedBySlug.get('gemini-flash-worker-agy').rawModels, ['gemini-flash-worker-agy']);
     assert.equal(routedBySlug.get('gemini-4-hydrogen').profileId, 'gemini-4-hydrogen');
-    assert.equal(routedBySlug.get('gemini-4-hydrogen').profileLabel, 'Gemini 4 Hydrogen');
+    assert.equal(routedBySlug.get('gemini-4-hydrogen').profileLabel, 'Gemini Hydrogen');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.equal(routedBySlug.get('claude-opus-5-5-high').profileId, 'claude-opus-5-5');
     assert.equal(routedBySlug.get('claude-opus-5-5-high').profileLabel, 'Claude Opus 5.5');
     assert.equal(routedBySlug.get('claude-opus-5-5-low').profileId, 'claude-opus-5-5');
@@ -22437,15 +22722,19 @@ test('v0.5.4 Tab 1 analyzeConversation canonical merge vs routed split, exact 1e
     assert.equal(routedRes._etagPart.includes('|mn:routed'), true);
 
     // 4. children[] expose both modelLabel and rawModel (including fresh worker with no DB steps yet)
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 Tab 1 child, sideQuestion, and receipt modelLabel assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
     const childByName = new Map(routedRes.children.map((c) => [c.name, c]));
-    assert.equal(childByName.get('worker-hydro')?.modelLabel, 'Gemini 4 Hydrogen');
+    assert.equal(childByName.get('worker-hydro')?.modelLabel, 'Gemini Hydrogen');
     assert.equal(childByName.get('worker-hydro')?.rawModel, 'gemini-flash-worker-agy');
     assert.equal(childByName.get('worker-fresh')?.modelLabel, 'Claude Opus 5.5');
     assert.equal(childByName.get('worker-fresh')?.rawModel, 'claude-opus-5-5-high');
 
     // 5. sideQuestions[] expose both canonical model and rawModel
     assert.equal(routedRes.sideQuestions.length, 1);
-    assert.equal(routedRes.sideQuestions[0].model, 'Gemini 4 Hydrogen');
+    assert.equal(routedRes.sideQuestions[0].model, 'Gemini Hydrogen');
     assert.equal(routedRes.sideQuestions[0].rawModel, 'gemini-flash-worker-agy');
 
     // 6. receipt.{today,all}.primaryModel.rawModel accurately reflects top routed slug in each scope
@@ -22455,7 +22744,10 @@ test('v0.5.4 Tab 1 analyzeConversation canonical merge vs routed split, exact 1e
     assert.equal(routedRes.receipt.all.primaryModel.rawModel, 'claude-opus-5-5-high');
     const receiptHydroChild = routedRes.receipt.all.children.find((c) => c.name === 'worker-hydro');
     assert.equal(receiptHydroChild?.rawModel, 'gemini-flash-worker-agy');
-    assert.equal(receiptHydroChild?.modelLabel, 'Gemini 4 Hydrogen');
+    assert.equal(receiptHydroChild?.modelLabel, 'Gemini Hydrogen');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   } finally {
     clearParserCache();
     rmSync(root, { recursive: true, force: true });
@@ -22762,10 +23054,17 @@ test('v0.5.4 Tab 2 Ledger v6 byRawModel, stale v5 auto-rebuild, canonical vs rou
     );
 
     // 3. Canonical merges vs Routed splits across Tab 2 periods
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 Tab 2 canonical byModel label assertion to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
     assert.deepEqual(
       globalCanon.periods.all.byModel.map((r) => r.model).sort(),
-      ['Claude Opus 5.5', 'Gemini 3.8 Flash', 'Gemini 4 Hydrogen'],
+      ['Claude Opus 5.5', 'Gemini 3.8 Flash', 'Gemini Hydrogen'],
     );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.deepEqual(
       globalRouted.periods.all.byModel.map((r) => r.model).sort(),
       [
@@ -22827,7 +23126,11 @@ test('v0.5.4 Tab 2 Ledger v6 byRawModel, stale v5 auto-rebuild, canonical vs rou
     const recentById = new Map(globalRouted.recentConversations.map((c) => [c.conversationId, c]));
     assert.equal(recentById.get(convMixedId)?.activeModelLabel, 'Claude Opus 5.5');
     assert.equal(recentById.get(convMixedId)?.activeRawModel, 'claude-opus-5-5-high');
-    assert.equal(recentById.get(convForkChildId)?.activeModelLabel, 'Gemini 4 Hydrogen');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 Tab 2 recent/top activeModelLabel assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+    assert.equal(recentById.get(convForkChildId)?.activeModelLabel, 'Gemini Hydrogen');
     assert.equal(recentById.get(convForkChildId)?.activeRawModel, 'gemini-flash-worker-agy');
     assert.equal(recentById.get(convParentId)?.activeModelLabel, 'Claude Opus 5.5');
     assert.equal(recentById.get(convParentId)?.activeRawModel, 'claude-opus-5-5-low');
@@ -22835,7 +23138,10 @@ test('v0.5.4 Tab 2 Ledger v6 byRawModel, stale v5 auto-rebuild, canonical vs rou
     const topById = new Map(globalRouted.periods.all.topConversations.map((c) => [c.conversationId, c]));
     assert.equal(topById.get(convMixedId)?.activeModelLabel, 'Claude Opus 5.5');
     assert.equal(topById.get(convMixedId)?.activeRawModel, 'claude-opus-5-5-high');
-    assert.equal(topById.get(convForkChildId)?.activeModelLabel, 'Gemini 4 Hydrogen');
+    assert.equal(topById.get(convForkChildId)?.activeModelLabel, 'Gemini Hydrogen');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.equal(topById.get(convForkChildId)?.activeRawModel, 'gemini-flash-worker-agy');
   } finally {
     clearParserCache();
@@ -22945,7 +23251,11 @@ test('v0.5.4 receipt.js buildReceiptViewModel & formatReceiptModelLabel canonica
     },
   };
 
-  // 1. Canonical mode (explicit & default) displays canonical 'Gemini 4 Hydrogen'
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 receipt.js canonical label assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+  // 1. Canonical mode (explicit & default) displays canonical 'Gemini Hydrogen'
   const vmCanon = api.buildReceiptViewModel(
     currentWithReceipt,
     { currency: 'USD', modelNameMode: 'canonical' },
@@ -22954,7 +23264,7 @@ test('v0.5.4 receipt.js buildReceiptViewModel & formatReceiptModelLabel canonica
   assert.equal(vmCanon.modelNameMode, 'canonical');
   assert.equal(
     vmCanon.metaRows.find((r) => r.key === 'primaryModel')?.value,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
 
   // 2. Routed mode (via options.modelNameMode) displays exact slug 'gemini-flash-worker-agy' without collapsing
@@ -22984,7 +23294,7 @@ test('v0.5.4 receipt.js buildReceiptViewModel & formatReceiptModelLabel canonica
   // 4. Direct formatReceiptModelLabel checks (canonical vs routed + Auto handling)
   assert.equal(
     api.formatReceiptModelLabel(currentWithReceipt.receipt.today, currentWithReceipt, 'zh', 'canonical'),
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
   assert.equal(
     api.formatReceiptModelLabel(currentWithReceipt.receipt.today, currentWithReceipt, 'zh', 'routed'),
@@ -23006,9 +23316,9 @@ test('v0.5.4 receipt.js buildReceiptViewModel & formatReceiptModelLabel canonica
       mainOnly: { stepsCount: 3, totalTokens: 50_000, costActual: 0.15 },
       byModel: [
         {
-          model: 'Gemini 4 Hydrogen',
+          model: 'Gemini Hydrogen',
           profileId: 'gemini-4-hydrogen',
-          profileLabel: 'Gemini 4 Hydrogen',
+          profileLabel: 'Gemini Hydrogen',
           rawModels: ['gemini-flash-worker-agy'],
           totalTokens: 50_000,
           costActual: 0.15,
@@ -23029,8 +23339,11 @@ test('v0.5.4 receipt.js buildReceiptViewModel & formatReceiptModelLabel canonica
   );
   assert.equal(
     vmFallbackCanon.metaRows.find((r) => r.key === 'primaryModel')?.value,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
   assert.equal(
     vmFallbackRouted.metaRows.find((r) => r.key === 'primaryModel')?.value,
     'gemini-flash-worker-agy',
@@ -23450,8 +23763,15 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   const canonicalByModel = [
     {
       profileId: 'gemini-4-hydrogen',
-      profileLabel: 'Gemini 4 Hydrogen',
-      model: 'Gemini 4 Hydrogen',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM canonical Hydrogen mock labels to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+      profileLabel: 'Gemini Hydrogen',
+      model: 'Gemini Hydrogen',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
       rawModels: ['gemini-4-hydrogen', 'gemini-flash-worker-agy'],
       rateDisplay: 'USD 1.50 / 0.075 / 7.50',
       stepsCount: 6,
@@ -23485,8 +23805,15 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   const routedByModel = [
     {
       profileId: 'gemini-4-hydrogen',
-      profileLabel: 'Gemini 4 Hydrogen',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM routed worker profileLabel mock to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+      profileLabel: 'Gemini Hydrogen',
       model: 'gemini-flash-worker-agy',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
       rawModels: ['gemini-flash-worker-agy'],
       rateDisplay: 'USD 1.50 / 0.075 / 7.50',
       stepsCount: 4,
@@ -23517,8 +23844,15 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
     },
     {
       profileId: 'gemini-4-hydrogen',
-      profileLabel: 'Gemini 4 Hydrogen',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM routed hydrogen profileLabel mock to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+      profileLabel: 'Gemini Hydrogen',
       model: 'gemini-4-hydrogen',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
       rawModels: ['gemini-4-hydrogen'],
       rateDisplay: 'USD 1.50 / 0.075 / 7.50',
       stepsCount: 2,
@@ -23560,7 +23894,14 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
         title: 'Hydrogen Routed Session',
         workspace: 'F:\\Work\\v054-repo',
         activeModel: 'gemini-4-hydrogen',
-        activeModelLabel: 'Gemini 4 Hydrogen',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM canonical Hydrogen snapshot labels to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+        activeModelLabel: 'Gemini Hydrogen',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
         activeRawModel: 'gemini-flash-worker-agy',
         status: 'GENERATING',
         onDisk: true,
@@ -23637,7 +23978,14 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.5.4 frontend VM mock appVersion and fallback version assertion to 0.5.5.
 // ============================================================================
-      appVersion: '0.5.5',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.5.4 frontend VM mock appVersion to 0.5.6.
+// ============================================================================
+      appVersion: '0.5.6',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -23654,7 +24002,14 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
         status: 'GENERATING',
         generatingSinceMs: now - 4_000,
         activeModel: 'gemini-4-hydrogen',
-        activeModelLabel: 'Gemini 4 Hydrogen',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM canonical Hydrogen snapshot labels to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+        activeModelLabel: 'Gemini Hydrogen',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
         activeRawModel: 'gemini-flash-worker-agy',
         userTurnTimestampsMs: [now - 30_000],
         speed: { latestStepTokPerSec: 92, weightedAvgTokPerSec: 88, peakTokPerSec: 105, recentSteps: [] },
@@ -23706,8 +24061,12 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
             role: 'worker',
             status: 'RUNNING_TOOLS',
             killed: false,
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM child and side-question Hydrogen mocks to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
             model: 'gemini-4-hydrogen',
-            modelLabel: 'Gemini 4 Hydrogen',
+            modelLabel: 'Gemini Hydrogen',
             rawModel: 'gemini-flash-worker-agy',
             activeToolLabel: 'Running tests',
             contextTotal: 18_000,
@@ -23723,7 +24082,10 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
             conversationId: 'sq-v054-hydro',
             title: 'Side Q Hydrogen Slug',
             status: 'IDLE',
-            model: 'Gemini 4 Hydrogen',
+            model: 'Gemini Hydrogen',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
             rawModel: 'gemini-flash-worker-agy',
             stepsCount: 2,
             inputUncachedTokens: 3_000,
@@ -23760,7 +24122,11 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
               model: 'gemini-4-hydrogen',
               rawModel: 'gemini-flash-worker-agy',
               profileId: 'gemini-4-hydrogen',
-              profileLabel: 'Gemini 4 Hydrogen',
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM receipt primaryModel and child mocks to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+              profileLabel: 'Gemini Hydrogen',
             },
             subagentsCount: 1,
             main: { stepsCount: 8, totalTokens: 260_000, costActual: 0.24 },
@@ -23771,7 +24137,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
                 name: 'worker-h',
                 role: 'worker',
                 model: 'gemini-4-hydrogen',
-                modelLabel: 'Gemini 4 Hydrogen',
+                modelLabel: 'Gemini Hydrogen',
                 rawModel: 'gemini-flash-worker-agy',
                 totalTokens: 60_000,
                 costActual: 0.05475,
@@ -23791,7 +24157,10 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
               model: 'gemini-4-hydrogen',
               rawModel: 'gemini-flash-worker-agy',
               profileId: 'gemini-4-hydrogen',
-              profileLabel: 'Gemini 4 Hydrogen',
+              profileLabel: 'Gemini Hydrogen',
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
             },
             subagentsCount: 1,
             main: { stepsCount: 8, totalTokens: 260_000, costActual: 0.24 },
@@ -23914,7 +24283,14 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
 // [MODIFIED BEGIN] 2026-12-14 16:50:43
 // Description: Bump v0.5.4 frontend VM getCurrentAppVersion fallback assertion from 0.5.4 to 0.5.5.
 // ============================================================================
-  assert.equal(api.getCurrentAppVersion(), '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump v0.5.4 frontend VM getCurrentAppVersion fallback assertion from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(api.getCurrentAppVersion(), '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:50:43
 // ============================================================================
@@ -23929,8 +24305,12 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   assert.equal(api.state.modelNameMode, 'canonical');
 
   // --- Verify ALL 7 surfaces + Receipt in 'canonical' mode ---
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update v0.5.4 frontend VM canonical/routed toggle assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
   // 1) Header #model-pill
-  assert.equal(fakeDocument.getElementById('model-text').textContent, 'Gemini 4 Hydrogen');
+  assert.equal(fakeDocument.getElementById('model-text').textContent, 'Gemini Hydrogen');
   assert.equal(
     fakeDocument.getElementById('model-pill').title.includes('gemini-flash-worker-agy'),
     true,
@@ -23943,7 +24323,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   const tab1CanonCells = modelsCard.querySelectorAll('td.model-cell');
   assert.deepEqual(
     tab1CanonCells.map((td) => td.textContent),
-    ['Gemini 4 Hydrogen', 'Claude Opus 5.5'],
+    ['Gemini Hydrogen', 'Claude Opus 5.5'],
   );
   const canonHydroDotColor = tab1CanonCells[0].querySelector('.model-dot')?.style.getPropertyValue('--model-accent');
   const canonOpusDotColor = tab1CanonCells[1].querySelector('.model-dot')?.style.getPropertyValue('--model-accent');
@@ -23953,7 +24333,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   const childRowCanon = modelsCard.querySelector('.child-row');
   assert.ok(childRowCanon);
   const childModelSpanCanon = childRowCanon.querySelectorAll('.child-meta span')[0];
-  assert.equal(childModelSpanCanon.textContent, 'Gemini 4 Hydrogen');
+  assert.equal(childModelSpanCanon.textContent, 'Gemini Hydrogen');
   assert.equal(childModelSpanCanon.title.includes('gemini-flash-worker-agy'), true);
   assert.equal(
     childModelSpanCanon.querySelector('.model-dot')?.style.getPropertyValue('--model-accent'),
@@ -23963,7 +24343,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   // 4) Tab 1 side-question row (canonical default + rawModel tooltip)
   const sqCard = fakeDocument.getElementById('card-side-questions');
   const sqModelSpanCanon = sqCard.querySelector('.side-q-meta span');
-  assert.equal(sqModelSpanCanon.textContent, 'Gemini 4 Hydrogen');
+  assert.equal(sqModelSpanCanon.textContent, 'Gemini Hydrogen');
   assert.equal(sqModelSpanCanon.title.includes('gemini-flash-worker-agy'), true);
 
   // 5) Pixel Office Inspector (canonical badge + raw secondary) AND concise canvas mini-nameplates
@@ -23979,7 +24359,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   });
   assert.equal(
     pixelCard.querySelector('.pixel-inspector-persona-badge')?.textContent,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
   assert.equal(
     pixelCard.querySelector('.pixel-inspector-model')?.textContent,
@@ -23997,7 +24377,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   assert.equal(api.state.lastReceiptVm.modelNameMode, 'canonical');
   assert.equal(
     api.state.lastReceiptVm.metaRows.find((r) => r.key === 'primaryModel')?.value,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
   const receiptSigCanon = api.state.lastReceiptDataSig;
   api.closeReceiptModal();
@@ -24008,23 +24388,23 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   const tab2CanonCells = globalContent.querySelectorAll('#card-global-models td.model-cell');
   assert.deepEqual(
     tab2CanonCells.map((td) => td.textContent),
-    ['Gemini 4 Hydrogen', 'Claude Opus 5.5'],
+    ['Gemini Hydrogen', 'Claude Opus 5.5'],
   );
   const c2Select = globalContent.querySelector('select.list-filter-select');
   assert.ok(c2Select, 'Tab 2 C2 model filter select must exist');
   assert.deepEqual(
     c2Select.querySelectorAll('option').map((o) => o.value),
-    ['', 'Claude Opus 5.5', 'Gemini 4 Hydrogen'],
+    ['', 'Claude Opus 5.5', 'Gemini Hydrogen'],
   );
   const recentRowsCanon = globalContent.querySelectorAll('.recent-item');
   assert.equal(recentRowsCanon.length, 2);
-  assert.equal(recentRowsCanon[0].textContent.includes('Gemini 4 Hydrogen'), true);
+  assert.equal(recentRowsCanon[0].textContent.includes('Gemini Hydrogen'), true);
   assert.equal(recentRowsCanon[1].textContent.includes('Claude Opus 5.5'), true);
 
-  // Select canonical filter 'Gemini 4 Hydrogen' before switching mode to verify graceful reset!
-  c2Select.value = 'Gemini 4 Hydrogen';
+  // Select canonical filter 'Gemini Hydrogen' before switching mode to verify graceful reset!
+  c2Select.value = 'Gemini Hydrogen';
   c2Select.dispatchEvent('change');
-  assert.equal(api.state.globalModelFilter, 'Gemini 4 Hydrogen');
+  assert.equal(api.state.globalModelFilter, 'Gemini Hydrogen');
   assert.equal(globalContent.querySelectorAll('.recent-item').length, 1);
 
   // --- Switch to 'routed' via #pref-model-name-mode + saveSettings() ---
@@ -24045,7 +24425,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   // 1) Header #model-pill shows exact routed slug, tooltip shows canonical name, dot color preserved!
   assert.equal(fakeDocument.getElementById('model-text').textContent, 'gemini-flash-worker-agy');
   assert.equal(
-    fakeDocument.getElementById('model-pill').title.includes('Gemini 4 Hydrogen'),
+    fakeDocument.getElementById('model-pill').title.includes('Gemini Hydrogen'),
     true,
   );
   assert.equal(
@@ -24076,7 +24456,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
     canonOpusDotColor,
     'Tab 2 routed Opus high row must keep Opus dot color',
   );
-  assert.equal(tab2RoutedCells[0].title.includes('Gemini 4 Hydrogen'), true);
+  assert.equal(tab2RoutedCells[0].title.includes('Gemini Hydrogen'), true);
 
   assert.equal(
     api.state.globalModelFilter,
@@ -24118,12 +24498,12 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
     tab1RoutedCells[1].querySelector('.model-dot')?.style.getPropertyValue('--model-accent'),
     canonOpusDotColor,
   );
-  assert.equal(tab1RoutedCells[0].title.includes('Gemini 4 Hydrogen'), true);
+  assert.equal(tab1RoutedCells[0].title.includes('Gemini Hydrogen'), true);
 
   // Child row flips to routed slug + canonical tooltip + preserved Hydrogen dot
   const childModelSpanRouted = modelsCard.querySelector('.child-row').querySelectorAll('.child-meta span')[0];
   assert.equal(childModelSpanRouted.textContent, 'gemini-flash-worker-agy');
-  assert.equal(childModelSpanRouted.title.includes('Gemini 4 Hydrogen'), true);
+  assert.equal(childModelSpanRouted.title.includes('Gemini Hydrogen'), true);
   assert.equal(
     childModelSpanRouted.querySelector('.model-dot')?.style.getPropertyValue('--model-accent'),
     canonHydroDotColor,
@@ -24132,7 +24512,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   // Side-question row flips to routed slug + canonical tooltip
   const sqModelSpanRouted = sqCard.querySelector('.side-q-meta span');
   assert.equal(sqModelSpanRouted.textContent, 'gemini-flash-worker-agy');
-  assert.equal(sqModelSpanRouted.title.includes('Gemini 4 Hydrogen'), true);
+  assert.equal(sqModelSpanRouted.title.includes('Gemini Hydrogen'), true);
 
   // Pixel Office Inspector flips badge to routed slug & secondary to canonical, while canvas mini-nameplates stay concise!
   canvasTextCalls.length = 0;
@@ -24143,7 +24523,7 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   );
   assert.equal(
     pixelCard.querySelector('.pixel-inspector-model')?.textContent,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
   assert.equal(
     canvasTextCalls.some((txt) => txt.includes('gemini-flash-worker-agy')),
@@ -24167,16 +24547,547 @@ test('v0.5.4 frontend VM #pref-model-name-mode, settings save, canonical/routed 
   await api.saveSettings({ preventDefault() {} });
   await new Promise((r) => setImmediate(r));
   assert.equal(api.state.modelNameMode, 'canonical');
-  assert.equal(fakeDocument.getElementById('model-text').textContent, 'Gemini 4 Hydrogen');
+  assert.equal(fakeDocument.getElementById('model-text').textContent, 'Gemini Hydrogen');
   assert.equal(
     modelsCard.querySelector('.child-row').querySelectorAll('.child-meta span')[0].textContent,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
   assert.equal(
     pixelCard.querySelector('.pixel-inspector-persona-badge')?.textContent,
-    'Gemini 4 Hydrogen',
+    'Gemini Hydrogen',
   );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 });
 // ============================================================================
 // [MODIFIED END] 2026-11-24 10:09:56
+// ============================================================================
+
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:14:25
+// Description: Add comprehensive v0.5.6 regression tests covering Gemini Helium
+// (enum 1559, normalization, catalog, rates, scoring, Pro tier), unnumbered
+// Carbon/Neon/Argon/Hydrogen/Helium labels, pricing_sync 95% cache/headings/
+// stale-cache preservation/deriveFamilyBaseline, pixel_office 11 archetypes/
+// 176 sprites/16 Helium frames zero OOB & zero ear collision, receipt.js &
+// app.js VM helpers, I18N parity, zero unsafe DOM APIs, and balanced annotations.
+// ============================================================================
+test('v0.5.6 parser.mjs: enum 1559, Helium normalization/catalog/rates, unnumbered labels, scoring order, and subscription tier', () => {
+  // 1. Enum 1559 seeded to gemini-4-helium
+  assert.equal(MODEL_ENUM_MAP.get(1559), 'gemini-4-helium');
+
+  // 2. normalizeModelId for Helium and unnumbered Gemini element display strings
+  assert.equal(normalizeModelId('gemini-4-helium'), 'gemini-4-helium');
+  assert.equal(normalizeModelId('gemini-helium-xhigh'), 'gemini-helium');
+  assert.equal(normalizeModelId('Gemini Helium (XHigh)'), 'gemini-4-helium');
+  assert.equal(normalizeModelId('Gemini Neon (XHigh)'), 'gemini-4-neon');
+  assert.equal(normalizeModelId('Gemini Carbon (High)'), 'gemini-4-carbon');
+  assert.equal(normalizeModelId('Gemini Hydrogen (Orchestrator)'), 'gemini-4-hydrogen');
+  assert.equal(normalizeModelId('Orchestrator (Helium)'), 'gemini-pro-orchestrator-helium');
+  assert.equal(resolveModelProfile('Orchestrator (Helium)').id, 'gemini-4-helium');
+
+  // 3. MODEL_PRICING_CATALOG lookup for Helium and unnumbered Carbon/Neon/Argon/Hydrogen labels
+  assert.equal(MODEL_PRICING_CATALOG.length, 11);
+  const byId = new Map(MODEL_PRICING_CATALOG.map((p) => [p.id, p]));
+  assert.equal(byId.get('gemini-4-carbon')?.label, 'Gemini Carbon');
+  assert.equal(byId.get('gemini-4-neon')?.label, 'Gemini Neon');
+  assert.equal(byId.get('gemini-4-argon')?.label, 'Gemini Argon');
+  assert.equal(byId.get('gemini-4-hydrogen')?.label, 'Gemini Hydrogen');
+  const helium = byId.get('gemini-4-helium');
+  assert.ok(helium, 'MODEL_PRICING_CATALOG must contain gemini-4-helium');
+  assert.equal(helium.label, 'Gemini Helium');
+  assert.equal(helium.inputPer1M, 1.5);
+  assert.equal(helium.cachedPer1M, 0.075);
+  assert.equal(helium.outputPer1M, 7.5);
+  assert.equal(helium.longContextTier, false);
+
+  const heliumPricing = resolveModelPricing('gemini-helium-xhigh', DEFAULT_PREFS);
+  assert.equal(heliumPricing.profileId, 'gemini-4-helium');
+  assert.equal(heliumPricing.profileLabel, 'Gemini Helium');
+  assert.equal(heliumPricing.usdInputPer1M, 1.5);
+  assert.equal(heliumPricing.usdCachedPer1M, 0.075);
+  assert.equal(heliumPricing.usdOutputPer1M, 7.5);
+  assert.equal(heliumPricing.longContextTier, false);
+
+  // 4. scoreModelPerformance ordering: Carbon > Neon > Argon > Hydrogen > Helium > 3.1 Pro
+  const scoreCarbon = scoreModelPerformance({ id: 'gemini-4-carbon', group: 'Gemini 系列', label: 'Gemini Carbon' });
+  const scoreNeon = scoreModelPerformance({ id: 'gemini-4-neon', group: 'Gemini 系列', label: 'Gemini Neon' });
+  const scoreArgon = scoreModelPerformance({ id: 'gemini-4-argon', group: 'Gemini 系列', label: 'Gemini Argon' });
+  const scoreHydrogen = scoreModelPerformance({ id: 'gemini-4-hydrogen', group: 'Gemini 系列', label: 'Gemini Hydrogen' });
+  const scoreHelium = scoreModelPerformance({ id: 'gemini-4-helium', group: 'Gemini 系列', label: 'Gemini Helium' });
+  const scorePro31 = scoreModelPerformance({ id: 'gemini-3.1-pro', group: 'Gemini 系列', label: 'Gemini 3.1 Pro' });
+  assert.ok(scoreCarbon > scoreNeon, `Carbon (${scoreCarbon}) must outrank Neon (${scoreNeon})`);
+  assert.ok(scoreNeon > scoreArgon, `Neon (${scoreNeon}) must outrank Argon (${scoreArgon})`);
+  assert.ok(scoreArgon > scoreHydrogen, `Argon (${scoreArgon}) must outrank Hydrogen (${scoreHydrogen})`);
+  assert.ok(scoreHydrogen > scoreHelium, `Hydrogen (${scoreHydrogen}) must outrank Helium (${scoreHelium})`);
+  assert.ok(scoreHelium > scorePro31, `Helium (${scoreHelium}) must outrank 3.1 Pro (${scorePro31})`);
+
+  // 5. resolveSubscriptionInfo tier detection
+  const autoPrefs = { ...DEFAULT_PREFS, subscriptionPlan: 'auto' };
+  assert.equal(resolveSubscriptionInfo(autoPrefs, new Set(['gemini-4-helium'])).planId, 'pro');
+  assert.equal(resolveSubscriptionInfo(autoPrefs, new Set(['gemini-helium'])).planId, 'pro');
+  assert.equal(resolveSubscriptionInfo(autoPrefs, new Set(['gemini-carbon'])).planId, 'ultra_5x');
+});
+
+test('v0.5.6 pricing_sync.mjs: 95% Helium cache factor, unnumbered Google headings, stale cache label preservation, and deriveFamilyBaseline', () => {
+  // 1. parseModelsDevCatalog applies 95% cache factor (0.05) for gemini-helium when cache_read is omitted
+  const modelsDevParsed = parseModelsDevCatalog({
+    google: {
+      models: {
+        'gemini-helium': {
+          id: 'gemini-helium',
+          name: 'Gemini Helium',
+          cost: { input: 1.5, output: 7.5 },
+        },
+      },
+    },
+  });
+  const heliumRate =
+    modelsDevParsed.profileRates?.['gemini-4-helium'] ||
+    modelsDevParsed.models?.find((m) => m.id === 'gemini-4-helium' || m.id === 'gemini-helium');
+  assert.ok(heliumRate, 'parseModelsDevCatalog must parse gemini-helium');
+  assert.equal(heliumRate.inputPer1M, 1.5);
+  assert.ok(
+    Math.abs(heliumRate.cachedPer1M - 0.075) < 1e-9,
+    `Expected 95% cache factor (0.075), got ${heliumRate.cachedPer1M}`,
+  );
+  assert.equal(heliumRate.outputPer1M, 7.5);
+
+  // 2. parseGoogleOfficialPricingHtml accepts unnumbered 'Gemini Helium' and numbered 'Gemini 4 Carbon' and emits labels without '4'
+  const googleHtml = `
+    <html><body>
+      <h2>Gemini Helium</h2>
+      <table>
+        <tr><th></th><th>Free Tier</th><th>Paid Tier, per 1M tokens in USD</th></tr>
+        <tr><td>Input price</td><td>Free</td><td>$1.50</td></tr>
+        <tr><td>Output price</td><td>Free</td><td>$7.50</td></tr>
+        <tr><td>Context caching price</td><td>Free</td><td>$0.075</td></tr>
+      </table>
+      <h2>Gemini 4 Carbon</h2>
+      <table>
+        <tr><th></th><th>Free Tier</th><th>Paid Tier, per 1M tokens in USD</th></tr>
+        <tr><td>Input price</td><td>Free</td><td>$2.00</td></tr>
+        <tr><td>Output price</td><td>Free</td><td>$10.00</td></tr>
+        <tr><td>Context caching price</td><td>Free</td><td>$0.10</td></tr>
+      </table>
+    </body></html>
+  `;
+  const googleParsed = parseGoogleOfficialPricingHtml(googleHtml, Date.UTC(2026, 11, 19));
+  assert.equal(googleParsed.profileRates['gemini-4-helium']?.label, 'Gemini Helium');
+  assert.equal(googleParsed.profileRates['gemini-4-helium']?.inputPer1M, 1.5);
+  assert.equal(googleParsed.profileRates['gemini-4-helium']?.cachedPer1M, 0.075);
+  assert.equal(googleParsed.profileRates['gemini-4-helium']?.outputPer1M, 7.5);
+  assert.equal(googleParsed.profileRates['gemini-4-carbon']?.label, 'Gemini Carbon');
+  assert.equal(googleParsed.profileRates['gemini-4-carbon']?.inputPer1M, 2.0);
+  assert.equal(googleParsed.profileRates['gemini-4-carbon']?.cachedPer1M, 0.1);
+  assert.equal(googleParsed.profileRates['gemini-4-carbon']?.outputPer1M, 10.0);
+
+  // 3. getRuntimeCatalog preserves clean labels over stale 'Gemini 4 Carbon' entries in pricing_cache.json
+  //    and derives Hydrogen-tier baseline for 'gemini-my-helium' via deriveFamilyBaseline
+  const stateDir = mkdtempSync(join(tmpdir(), 'tm-v056-pricing-'));
+  try {
+    writeFileSync(
+      join(stateDir, 'pricing_cache.json'),
+      JSON.stringify({
+        schemaVersion: 3,
+        lastAttemptMs: Date.UTC(2026, 11, 19),
+        lastSuccessMs: Date.UTC(2026, 11, 19),
+        syncedRates: {
+          'gemini-4-carbon': {
+            id: 'gemini-4-carbon',
+            label: 'Gemini 4 Carbon',
+            inputPer1M: 2.0,
+            cachedPer1M: 0.1,
+            outputPer1M: 10.0,
+            longContextTier: false,
+            longInputMultiplier: 1.0,
+            longOutputMultiplier: 1.0,
+            source: 'google-official',
+          },
+          'gemini-4-helium': {
+            id: 'gemini-4-helium',
+            label: 'Gemini 4 Helium',
+            inputPer1M: 1.5,
+            cachedPer1M: 0.075,
+            outputPer1M: 7.5,
+            longContextTier: false,
+            longInputMultiplier: 1.0,
+            longOutputMultiplier: 1.0,
+            source: 'google-official',
+          },
+        },
+        discoveredModels: [
+          {
+            id: 'gemini-4-carbon',
+            label: 'Gemini 4 Carbon',
+            group: 'Gemini 系列',
+            inputPer1M: 2.0,
+            cachedPer1M: 0.1,
+            outputPer1M: 10.0,
+          },
+        ],
+        upstreamPool: {
+          'gemini-4-carbon': {
+            id: 'gemini-4-carbon',
+            label: 'Gemini 4 Carbon',
+            inputPer1M: 2.0,
+            cachedPer1M: 0.1,
+            outputPer1M: 10.0,
+          },
+        },
+      }),
+      'utf-8',
+    );
+    const mgr = createPricingSyncManager({
+      stateDir,
+      baseCatalog: MODEL_PRICING_CATALOG,
+      autoSyncDisabled: true,
+    });
+    const runtime = mgr.getRuntimeCatalog(['gemini-my-helium']);
+    const runtimeById = new Map(runtime.map((p) => [p.id, p]));
+    assert.equal(runtimeById.get('gemini-4-carbon')?.label, 'Gemini Carbon');
+    assert.equal(runtimeById.get('gemini-4-helium')?.label, 'Gemini Helium');
+    const customHelium = runtimeById.get('gemini-my-helium');
+    assert.ok(customHelium, 'getRuntimeCatalog must promote gemini-my-helium via deriveFamilyBaseline');
+    assert.equal(customHelium.inputPer1M, 1.5);
+    assert.equal(customHelium.cachedPer1M, 0.075);
+    assert.equal(customHelium.outputPer1M, 7.5);
+    assert.equal(customHelium.longContextTier, false);
+  } finally {
+    rmSync(stateDir, { recursive: true, force: true });
+  }
+});
+
+test('v0.5.6 pixel_office.js: 11 archetypes, 176 sprites, unnumbered short nameplates, Helium #F43F5E/helium_balloon, and 16 Helium frames zero OOB/ear collision', () => {
+  const paneDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'sidecars', 'monitor_pane');
+  const pixelOfficeSource = readFileSync(join(paneDir, 'pixel_office.js'), 'utf-8');
+
+  const createMockCanvas = (w, h) => {
+    const calls = [];
+    const ctx = {
+      fillStyle: '#000000',
+      fillRect(x, y, rw, rh) {
+        calls.push({ x, y, w: rw, h: rh, color: String(this.fillStyle || '').toUpperCase() });
+      },
+      clearRect() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
+      fill() {},
+      stroke() {},
+      fillText() {},
+      save() {},
+      restore() {},
+      drawImage() {},
+    };
+    return {
+      width: w,
+      height: h,
+      _fillRectCalls: calls,
+      getContext: () => ctx,
+    };
+  };
+
+  const sandbox = {
+    Math,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    RegExp,
+    performance,
+    module: { exports: {} },
+    document: { documentElement: { getAttribute: () => '' }, getElementById: () => null },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    matchMedia: () => ({ matches: false }),
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(pixelOfficeSource, sandbox);
+  const api = sandbox.TokenMonitorPixelOffice;
+
+  assert.equal(api.MODEL_ARCHETYPES.length, 11);
+  const pack = api.ensureSpriteCache((w, h) => createMockCanvas(w, h));
+  assert.equal(pack.size, 176);
+
+  // Archetype mapping + unnumbered short nameplates
+  const checks = [
+    ['gemini-4-helium', 'gemini-4-helium', 'Helium'],
+    ['gemini-helium-xhigh', 'gemini-4-helium', 'Helium'],
+    ['Gemini Helium (XHigh)', 'gemini-4-helium', 'Helium'],
+    ['Gemini Carbon', 'gemini-4-carbon', 'Carbon'],
+    ['Gemini Neon', 'gemini-4-neon', 'Neon'],
+    ['Gemini Argon', 'gemini-4-argon', 'Argon'],
+    ['Gemini Hydrogen', 'gemini-4-hydrogen', 'Hydrogen'],
+  ];
+  for (const [input, expectedId, expectedShort] of checks) {
+    const arch = api.resolveCatArchetype(input);
+    assert.equal(arch.id, expectedId, `resolveCatArchetype(${input}).id`);
+    assert.equal(arch.short, expectedShort, `resolveCatArchetype(${input}).short`);
+  }
+
+  const heliumArch = api.resolveCatArchetype('gemini-4-helium');
+  assert.equal(heliumArch.dot, '#F43F5E');
+  assert.equal(heliumArch.deskAccent, '#F43F5E');
+  assert.equal(heliumArch.gear, 'helium_balloon');
+
+  // All 16 Helium sprite frames: zero out-of-bounds pixels and zero ear collision
+  const heliumFrames = [...pack.cache.entries()].filter(([k]) => k.includes(':gemini-4-helium:'));
+  assert.equal(heliumFrames.length, 16, 'Helium must bake exactly 16 sprite frames (2 sizes x 4 states x 2 frames)');
+
+  // Note: #F59E0B is also Helium's earR color, so verify strictly balloon-exclusive colors
+  // (#9F1239, #E11D48, #FB7185, #FDE047) never hit ears, and verify the balloon knot/string
+  // draws (#F59E0B) strictly stay inside the central crown column (never touching ears).
+  const balloonExclusiveColors = new Set(['#9F1239', '#E11D48', '#FB7185', '#FDE047']);
+  const inMainEar = (x, y) => ((x >= 5 && x <= 8) || (x >= 23 && x <= 26)) && y >= 5 && y <= 9;
+  const inSubEar = (x, y) => ((x >= 4 && x <= 8) || (x >= 15 && x <= 19)) && y >= 4 && y <= 7;
+
+  let activeFramesChecked = 0;
+  for (const [key, canvas] of heliumFrames) {
+    const isMain = key.startsWith('main:');
+    const size = isMain ? 32 : 24;
+    assert.equal(canvas.width, size);
+    assert.equal(canvas.height, size);
+    let sawBalloonInCrown = false;
+
+    for (const c of canvas._fillRectCalls) {
+      assert.ok(
+        c.x >= 0 && c.y >= 0 && c.x + c.w <= size && c.y + c.h <= size,
+        `Out-of-bounds pixel in ${key}: ${JSON.stringify(c)} for ${size}x${size}`,
+      );
+      if (balloonExclusiveColors.has(c.color)) {
+        for (let py = c.y; py < c.y + c.h; py += 1) {
+          for (let px = c.x; px < c.x + c.w; px += 1) {
+            const hitsEar = isMain ? inMainEar(px, py) : inSubEar(px, py);
+            assert.equal(
+              hitsEar,
+              false,
+              `Helium balloon pixel (${px},${py}) ${c.color} collided with ear in ${key}`,
+            );
+          }
+        }
+        if (isMain ? c.x >= 10 && c.x <= 20 && c.y <= 9 : c.x >= 8 && c.x <= 14 && c.y <= 7) {
+          sawBalloonInCrown = true;
+        }
+      }
+    }
+    // Also confirm all 1x1 string pixels (#F59E0B) drawn in the crown gap are strictly centered clear of ears
+    if (!key.includes(':ENDED:')) {
+      const stringDrawsInCrown = canvas._fillRectCalls.filter(
+        (c) =>
+          c.color === '#F59E0B' &&
+          c.w === 1 &&
+          c.h === 1 &&
+          (isMain ? c.x >= 10 && c.x <= 20 && c.y >= 5 && c.y <= 9 : c.x >= 8 && c.x <= 14 && c.y >= 4 && c.y <= 7),
+      );
+      assert.ok(stringDrawsInCrown.length >= 2, `Active Helium frame ${key} must draw balloon string pixels`);
+      activeFramesChecked += 1;
+      assert.equal(sawBalloonInCrown, true, `Active Helium frame ${key} must draw helium_balloon pixels in crown`);
+    }
+  }
+  assert.equal(activeFramesChecked, 12, 'Expected 12 non-ENDED Helium frames (2 sizes x 3 active states x 2 frames)');
+});
+
+test('v0.5.6 receipt.js & app.js VM: formatReceiptModelLabel, getModelAccent, matchProfileIdForModel, I18N parity, 0 unsafe DOM APIs, and balanced annotations', () => {
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const paneDir = join(repoRoot, 'sidecars', 'monitor_pane');
+  const receiptSource = readFileSync(join(paneDir, 'receipt.js'), 'utf-8');
+  const pixelOfficeSource = readFileSync(join(paneDir, 'pixel_office.js'), 'utf-8');
+  const appSource = readFileSync(join(paneDir, 'app.js'), 'utf-8');
+
+  // 1. receipt.js formatReceiptModelLabel unnumbered labels
+  const receiptSandbox = {
+    Blob,
+    Math,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    RegExp,
+    JSON,
+    module: { exports: {} },
+  };
+  receiptSandbox.window = receiptSandbox;
+  receiptSandbox.globalThis = receiptSandbox;
+  vm.runInNewContext(receiptSource, receiptSandbox);
+  const receiptApi = receiptSandbox.TokenMonitorReceipt;
+
+  for (const [slug, expectedLabel] of [
+    ['gemini-4-helium', 'Gemini Helium'],
+    ['gemini-helium-xhigh', 'Gemini Helium'],
+    ['Gemini Helium (XHigh)', 'Gemini Helium'],
+    ['gemini-4-carbon', 'Gemini Carbon'],
+    ['Gemini 4 Carbon (High)', 'Gemini Carbon'],
+    ['gemini-4-neon', 'Gemini Neon'],
+    ['gemini-4-argon', 'Gemini Argon'],
+    ['gemini-4-hydrogen', 'Gemini Hydrogen'],
+  ]) {
+    assert.equal(
+      receiptApi.formatReceiptModelLabel(
+        { primaryModel: { model: slug, rawModel: slug, profileId: '', profileLabel: '' } },
+        { activeModel: slug },
+        'en',
+        'canonical',
+      ),
+      expectedLabel,
+      `formatReceiptModelLabel(${slug})`,
+    );
+  }
+
+  // 2. app.js VM: getModelAccent('Gemini Helium') === '#F43F5E' & matchProfileIdForModel('gemini-helium-xhigh') === 'gemini-4-helium'
+  const appSandbox = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    RegExp,
+    JSON,
+    URLSearchParams,
+    Blob,
+    performance,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    getComputedStyle: () => ({ color: '', getPropertyValue: () => '' }),
+    location: { search: '', href: 'http://127.0.0.1/', origin: 'http://127.0.0.1' },
+    document: {
+      readyState: 'loading',
+      documentElement: {
+        getAttribute: () => '',
+        setAttribute: () => {},
+        appendChild: () => {},
+        removeChild: () => {},
+        style: { setProperty: () => {} },
+      },
+      body: {
+        dataset: {},
+        appendChild: () => {},
+        removeChild: () => {},
+        classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+      },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({
+        style: {},
+        classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+        setAttribute: () => {},
+        appendChild: () => {},
+        remove: () => {},
+      }),
+      createTextNode: (t) => ({ nodeType: 3, textContent: t }),
+      addEventListener: () => {},
+    },
+    module: { exports: {} },
+  };
+  appSandbox.window = appSandbox;
+  appSandbox.globalThis = appSandbox;
+  appSandbox.document.defaultView = appSandbox;
+  vm.runInNewContext(pixelOfficeSource, appSandbox);
+  vm.runInNewContext(receiptSource, appSandbox);
+
+  const hookedAppSrc = appSource.replace(
+    /if\s*\(\s*document\.readyState\s*===\s*'loading'\s*\)\s*\{[\s\S]*?\}\s*\}\)\(\);/,
+    'window.__tmV056 = { getModelAccent, matchProfileIdForModel };\n})();',
+  );
+  assert.notEqual(hookedAppSrc, appSource, 'Must attach __tmV056 test hook cleanly');
+  vm.runInNewContext(hookedAppSrc, appSandbox);
+  assert.equal(appSandbox.__tmV056.getModelAccent('Gemini Helium'), '#F43F5E');
+  assert.equal(appSandbox.__tmV056.matchProfileIdForModel('gemini-helium-xhigh'), 'gemini-4-helium');
+
+  // 3. 100% I18N.zh / I18N.en key and {placeholder} parity
+  const i18nStart = appSource.indexOf('const I18N = {');
+  const i18nMatch = appSource
+    .slice(i18nStart)
+    .match(/zh:\s*\{([\s\S]*?)\n\s*\},\s*\n\s*en:\s*\{([\s\S]*?)\n\s*\},/);
+  assert.ok(i18nMatch, 'I18N zh/en blocks must be parseable');
+  const extractI18n = (block) =>
+    new Map([...block.matchAll(/^\s*'([^']+)'\s*:\s*'((?:\\.|[^'\\])*)'/gm)].map((m) => [m[1], m[2]]));
+  const zhMap = extractI18n(i18nMatch[1]);
+  const enMap = extractI18n(i18nMatch[2]);
+  assert.deepEqual([...zhMap.keys()].sort(), [...enMap.keys()].sort());
+  const placeholdersOf = (s) => [...s.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]).sort();
+  for (const [k, v] of zhMap.entries()) {
+    assert.deepEqual(placeholdersOf(v), placeholdersOf(enMap.get(k)), `Placeholder mismatch on ${k}`);
+  }
+
+  // 4. Zero unsafe DOM APIs across frontend JS files (non-comment lines)
+  const unsafeRe = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b|\beval\s*\(|\bnew\s+Function\b/;
+  for (const [name, src] of [
+    ['app.js', appSource],
+    ['receipt.js', receiptSource],
+    ['pixel_office.js', pixelOfficeSource],
+  ]) {
+    const codeLines = src.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l));
+    for (const line of codeLines) {
+      assert.equal(unsafeRe.test(line), false, `Unsafe DOM/eval API detected in ${name}: ${line.trim()}`);
+    }
+  }
+
+  // 5. Balanced LIFO [MODIFIED BEGIN/END] annotations across all v0.5.6 code & test files
+  const modBegin = '[' + 'MODIFIED BEGIN]';
+  const modEnd = '[' + 'MODIFIED END]';
+  for (const rel of [
+    'sidecars/monitor_pane/parser.mjs',
+    'sidecars/monitor_pane/pricing_sync.mjs',
+    'sidecars/monitor_pane/main.mjs',
+    'sidecars/monitor_pane/release_updater.mjs',
+    'sidecars/monitor_pane/pixel_office.js',
+    'sidecars/monitor_pane/receipt.js',
+    'sidecars/monitor_pane/app.js',
+    'sidecars/monitor_pane/index.html',
+    'sidecars/monitor_pane/styles.css',
+    'tests/parser.test.mjs',
+    'tests/backend_perf.test.mjs',
+  ]) {
+    const src = readFileSync(join(repoRoot, rel), 'utf-8');
+    let depth = 0;
+    let minDepth = 0;
+    let begins = 0;
+    let ends = 0;
+    for (const line of src.split(/\r?\n/)) {
+      if (line.includes(modBegin)) {
+        depth += 1;
+        begins += 1;
+      }
+      if (line.includes(modEnd)) {
+        depth -= 1;
+        ends += 1;
+        if (depth < minDepth) minDepth = depth;
+      }
+    }
+    assert.ok(
+      begins > 0 && begins === ends && depth === 0 && minDepth === 0,
+      `${rel} has unbalanced annotations (begins=${begins}, ends=${ends}, depth=${depth}, minDepth=${minDepth})`,
+    );
+  }
+});
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:14:25
 // ============================================================================

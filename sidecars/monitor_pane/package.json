@@ -1,6 +1,6 @@
 {
   "name": "monitor_pane",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "type": "module",
-  "description": "Token & Context Monitor sidecar (v0.5.5 beta)"
+  "description": "Token & Context Monitor sidecar (v0.5.6 beta)"
 }

@@ -1685,7 +1685,14 @@
   };
 
   const MODEL_PROFILE_EN = {
-    'gemini-4-argon': { label: 'Gemini 4 Argon', hint: 'High/Med/Low · Orchestrator (Argon)' },
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Drop '4' from Gemini Argon English profile label.
+// ============================================================================
+    'gemini-4-argon': { label: 'Gemini Argon', hint: 'High/Med/Low · Orchestrator (Argon)' },
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-17 11:35:00
 // Description: Add dedicated Gemini 3.1 Pro English profile label and hint.
@@ -1694,16 +1701,38 @@
 // ============================================================================
 // [MODIFIED END] 2026-11-17 11:35:00
 // ============================================================================
-    'gemini-4-carbon': { label: 'Gemini 4 Carbon', hint: 'High/Med/Low · Orchestrator (Carbon)' },
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Drop '4' from Gemini Carbon English profile label.
+// ============================================================================
+    'gemini-4-carbon': { label: 'Gemini Carbon', hint: 'High/Med/Low · Orchestrator (Carbon)' },
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 11:49:06
 // Description: Add Gemini 4 Neon English model profile metadata entry.
 // ============================================================================
-    'gemini-4-neon': { label: 'Gemini 4 Neon', hint: 'High/Med/Low · Orchestrator (Neon)' },
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Drop '4' from Gemini Neon English profile label.
+// ============================================================================
+    'gemini-4-neon': { label: 'Gemini Neon', hint: 'High/Med/Low · Orchestrator (Neon)' },
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-11-19 11:49:06
 // ============================================================================
-    'gemini-4-hydrogen': { label: 'Gemini 4 Hydrogen', hint: 'XHigh/High/Med/Low' },
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Drop '4' from Gemini Hydrogen label and add Gemini Helium English profile entry.
+// ============================================================================
+    'gemini-4-hydrogen': { label: 'Gemini Hydrogen', hint: 'XHigh/High/Med/Low' },
+    'gemini-4-helium': { label: 'Gemini Helium', hint: 'XHigh/High/Med/Low' },
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
     'gemini-3-8-flash': { label: 'Gemini 3.8 Flash', hint: 'High/Med/Low · Subagent Flash' },
     'claude-opus-5-5': { label: 'Claude Opus 5.5', hint: '5.5 / 4.6 · High/Med/Low' },
     'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', hint: 'High/Med/Low' },
@@ -2940,10 +2969,20 @@
   };
 
   function parseGeminiVersion(s) {
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Score Gemini element-family names (carbon/neon/argon/hydrogen/helium) at version 4 even without explicit '4'.
+// ============================================================================
     const m = s.match(/gemini[\s_-]*(\d+(?:[._]\d+|-\d+(?=-|\s|$))?)/i);
-    if (!m || !m[1]) return 3.0;
-    const ver = Number(m[1].replace(/[_-]/g, '.'));
-    return Number.isFinite(ver) ? ver : 3.0;
+    let ver = m && m[1] ? Number(m[1].replace(/[_-]/g, '.')) : 3.0;
+    if (!Number.isFinite(ver)) ver = 3.0;
+    if (ver < 4 && /(?:^|[^a-z0-9])(?:carbon|neon|argon|hydrogen|helium)(?=$|[^a-z0-9])/i.test(s)) {
+      ver = 4;
+    }
+    return ver;
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
   }
 
   function parseClaudeVersion(s) {
@@ -3003,6 +3042,14 @@
       else if (/(?:^|[^a-z0-9])argon(?=$|[^a-z0-9])/i.test(s)) sub = 80;
       else if (/(?:^|[^a-z0-9])pro(?=$|[^a-z0-9])/i.test(s)) sub = 70;
       else if (/(?:^|[^a-z0-9])hydrogen(?=$|[^a-z0-9])/i.test(s)) sub = 60;
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Rank Gemini Helium right after Hydrogen in scoreModelPerformance.
+// ============================================================================
+      else if (/(?:^|[^a-z0-9])helium(?=$|[^a-z0-9])/i.test(s)) sub = 58;
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
       return 10000 + ver * 100 + sub - previewPenalty;
     }
 
@@ -3092,6 +3139,14 @@
 // Description: Map gemini-flash-worker and Hydrogen (Orchestrator) to gemini-4-hydrogen before Carbon/Flash fallbacks.
 // ============================================================================
     if (/hydrogen|gemini[\s_-]*flash[\s_-]*worker/i.test(s)) return 'gemini-4-hydrogen';
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Map Helium and Orchestrator (Helium) slugs to gemini-4-helium before Carbon/Orchestrator fallback.
+// ============================================================================
+    if (/helium/.test(s)) return 'gemini-4-helium';
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
     if (/carbon|orchestrator|gemini[\s-]*(?:[23][\w.-]*[\s-]*)?pro|^pro$/.test(s)) return 'gemini-4-carbon';
     if (/flash/.test(s)) return 'gemini-3-8-flash';
 // ============================================================================
@@ -4050,12 +4105,19 @@
 // [MODIFIED BEGIN] 2026-12-14 16:36:04
 // Description: Bump fallback app version from 0.5.4 to 0.5.5.
 // ============================================================================
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:06:00
+// Description: Bump fallback app version from 0.5.5 to 0.5.6.
+// ============================================================================
     const raw =
       state.snapshot?.appVersion ||
       state.snapshot?.updateStatus?.currentVersion ||
       state.activeUpdateStatus?.currentVersion ||
-      '0.5.5';
-    return String(raw).trim().replace(/^[vV]/, '') || '0.5.5';
+      '0.5.6';
+    return String(raw).trim().replace(/^[vV]/, '') || '0.5.6';
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:06:00
+// ============================================================================
 // ============================================================================
 // [MODIFIED END] 2026-12-14 16:36:04
 // ============================================================================

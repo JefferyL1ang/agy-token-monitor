@@ -24,13 +24,18 @@
 // archetype so inspector pills display clean model names without nicknames.
 // ============================================================================
   const MODEL_ARCHETYPES = Object.freeze([
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Drop '4' from display names of Carbon, Neon, Argon, and Hydrogen
+// archetypes while preserving stable archetype IDs, and add gemini-4-helium.
+// ============================================================================
     Object.freeze({
       id: 'gemini-4-carbon',
-      short: '4 Carbon',
-      modelNameZh: 'Gemini 4 Carbon',
-      modelNameEn: 'Gemini 4 Carbon',
-      nameZh: 'Gemini 4 Carbon · 曜石星冕黑猫',
-      nameEn: 'Gemini 4 Carbon · Obsidian Crown Cat',
+      short: 'Carbon',
+      modelNameZh: 'Gemini Carbon',
+      modelNameEn: 'Gemini Carbon',
+      nameZh: 'Gemini Carbon · 曜石星冕黑猫',
+      nameEn: 'Gemini Carbon · Obsidian Crown Cat',
       traitZh: '黑丝绒毛色 + 蓝紫钻石四芒星王冠 + 异色星瞳 + 极光披肩',
       traitEn: 'Obsidian velvet coat + blue-violet star crown + heterochromia eyes + aurora mantle',
       dot: '#4285F4',
@@ -51,11 +56,11 @@
     }),
     Object.freeze({
       id: 'gemini-4-neon',
-      short: '4 Neon',
-      modelNameZh: 'Gemini 4 Neon',
-      modelNameEn: 'Gemini 4 Neon',
-      nameZh: 'Gemini 4 Neon · 赛博霓虹电光猫',
-      nameEn: 'Gemini 4 Neon · Cyber Neon Cat',
+      short: 'Neon',
+      modelNameZh: 'Gemini Neon',
+      modelNameEn: 'Gemini Neon',
+      nameZh: 'Gemini Neon · 赛博霓虹电光猫',
+      nameEn: 'Gemini Neon · Cyber Neon Cat',
       traitZh: '深靛夜行毛色 + 电光青/洋红双色霓虹耳麦与发光腮纹',
       traitEn: 'Deep indigo coat + cyan/magenta neon headset + glowing cheek stripes',
       dot: '#FF2E93',
@@ -76,11 +81,11 @@
     }),
     Object.freeze({
       id: 'gemini-4-argon',
-      short: '4 Argon',
-      modelNameZh: 'Gemini 4 Argon',
-      modelNameEn: 'Gemini 4 Argon',
-      nameZh: 'Gemini 4 Argon · 氩紫等离子星猫',
-      nameEn: 'Gemini 4 Argon · Argon Plasma Cat',
+      short: 'Argon',
+      modelNameZh: 'Gemini Argon',
+      modelNameEn: 'Gemini Argon',
+      nameZh: 'Gemini Argon · 氩紫等离子星猫',
+      nameEn: 'Gemini Argon · Argon Plasma Cat',
       traitZh: '银薰衣草毛色 + 悬浮紫晶菱星 + 奥术紫领结与等离子紫瞳',
       traitEn: 'Silver-lavender coat + floating amethyst crystal + arcane violet collar',
       dot: '#8B5CF6',
@@ -101,11 +106,11 @@
     }),
     Object.freeze({
       id: 'gemini-4-hydrogen',
-      short: '4 Hydrogen',
-      modelNameZh: 'Gemini 4 Hydrogen',
-      modelNameEn: 'Gemini 4 Hydrogen',
-      nameZh: 'Gemini 4 Hydrogen · 氢云冰蓝轻羽猫',
-      nameEn: 'Gemini 4 Hydrogen · Hydrogen Cloud Cat',
+      short: 'Hydrogen',
+      modelNameZh: 'Gemini Hydrogen',
+      modelNameEn: 'Gemini Hydrogen',
+      nameZh: 'Gemini Hydrogen · 氢云冰蓝轻羽猫',
+      nameEn: 'Gemini Hydrogen · Hydrogen Cloud Cat',
       traitZh: '纯白云朵蓬松毛 + 冰晶蓝耳麦 + 悬浮氢气泡星环',
       traitEn: 'Cloud-white fluffy coat + ice-blue headset + floating hydrogen halo',
       dot: '#38BDF8',
@@ -124,6 +129,34 @@
       deskAccent: '#38BDF8',
       gear: 'hydrogen_halo',
     }),
+    Object.freeze({
+      id: 'gemini-4-helium',
+      short: 'Helium',
+      modelNameZh: 'Gemini Helium',
+      modelNameEn: 'Gemini Helium',
+      nameZh: 'Gemini Helium · 氦气球日霞猫',
+      nameEn: 'Gemini Helium · Solar Helium Balloon Cat',
+      traitZh: '柔桃粉白毛色 + 漂浮珊瑚氦气球 + 桃金双耳与日霞暖瞳',
+      traitEn: 'Rose-peach cream coat + floating coral helium balloon + rose-gold ears & sunset eyes',
+      dot: '#F43F5E',
+      fur: '#FFF1F2',
+      furLight: '#FFFFFF',
+      furShade: '#FECDD3',
+      chest: '#FFFFFF',
+      earL: '#F43F5E',
+      earR: '#F59E0B',
+      innerEar: '#FDE68A',
+      eyeL: '#E11D48',
+      eyeR: '#D97706',
+      collar1: '#F43F5E',
+      collar2: '#FB7185',
+      collar3: '#FACC15',
+      deskAccent: '#F43F5E',
+      gear: 'helium_balloon',
+    }),
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
     Object.freeze({
       id: 'gemini-3.1-pro',
       short: '3.1 Pro',
@@ -283,24 +316,44 @@
   const AUTO_ARCHETYPE = ARCHETYPE_BY_ID.get('auto');
 
   const MODEL_MATCH_RULES = Object.freeze([
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Make version digit '4' optional across Carbon, Neon, and Argon
+// match rules so both versioned and unversioned slugs resolve consistently.
+// ============================================================================
     [
       'gemini-4-carbon',
-      /gemini[\s_-]*4[\s_-]*carbon|orchestrator[\s(-]*carbon|gemini-pro-orchestrator(?=$|[\s)]|-carbon(?=$|[-_\s]))/i,
+      /gemini[\s_-]*(?:4[\s_-]*)?carbon|orchestrator[\s(-]*carbon|gemini-pro-orchestrator(?=$|[\s)]|-carbon(?=$|[-_\s]))/i,
     ],
     [
       'gemini-4-neon',
-      /gemini[\s_-]*4[\s_-]*neon|orchestrator[\s(-]*neon|gemini-pro-orchestrator-neon/i,
+      /gemini[\s_-]*(?:4[\s_-]*)?neon|orchestrator[\s(-]*neon|gemini-pro-orchestrator-neon/i,
     ],
     [
       'gemini-4-argon',
-      /gemini[\s_-]*4[\s_-]*argon|orchestrator[\s(-]*argon|gemini-pro-orchestrator-argon/i,
+      /gemini[\s_-]*(?:4[\s_-]*)?argon|orchestrator[\s(-]*argon|gemini-pro-orchestrator-argon/i,
     ],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
 // ============================================================================
 // [MODIFIED BEGIN] 2026-11-19 13:27:15
 // Description: Route gemini-flash-worker* slugs to gemini-4-hydrogen instead
 // of gemini-3.8-flash and narrow flash matching to explicit 3.8/flash slugs.
 // ============================================================================
-    ['gemini-4-hydrogen', /gemini[\s_-]*4[\s_-]*hydrogen|gemini[\s_-]*flash[\s_-]*worker/i],
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Make version digit '4' optional in Hydrogen rule and add
+// Gemini Helium match rule right after Hydrogen.
+// ============================================================================
+    ['gemini-4-hydrogen', /gemini[\s_-]*(?:4[\s_-]*)?hydrogen|gemini[\s_-]*flash[\s_-]*worker/i],
+    [
+      'gemini-4-helium',
+      /gemini[\s_-]*(?:4[\s_-]*)?helium|orchestrator[\s(-]*helium|gemini-pro-orchestrator-helium/i,
+    ],
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
     [
       'gemini-3.1-pro',
       /gemini[\s_-]*3\.?1[\s_-]*pro|gemini-pro-default|^gemini-pro$|gemini[\s_-]*2\.?5[\s_-]*pro/i,
@@ -631,6 +684,50 @@
       rect(14, 2, 2, 2, '#BAE6FD');
       px(14, 2, '#FFFFFF');
       rect(18, 4 - frame, 2, 2, '#38BDF8');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Add bobbing coral-rose helium_balloon headgear for 32x32 Main
+// Cat with zero ear overlap and y >= 0 bounds across both animation frames.
+// ============================================================================
+    } else if (m.gear === 'helium_balloon') {
+      const by = frame === 1 ? -1 : 0;
+      // Dark rose outer rim (x: 12..18, y: 1..6 for frame 0; 0..5 for frame 1)
+      hline(14, 16, 1 + by, '#9F1239');
+      px(13, 2 + by, '#9F1239');
+      px(17, 2 + by, '#9F1239');
+      vline(12, 3 + by, 4 + by, '#9F1239');
+      vline(18, 3 + by, 4 + by, '#9F1239');
+      px(13, 5 + by, '#9F1239');
+      px(17, 5 + by, '#9F1239');
+      hline(14, 16, 6 + by, '#9F1239');
+      // Coral body fill, rose shade, sunlit gold crown & white specular glint
+      rect(14, 2 + by, 3, 4, '#F43F5E');
+      rect(13, 3 + by, 4, 2, '#F43F5E');
+      vline(17, 3 + by, 4 + by, '#E11D48');
+      px(16, 5 + by, '#E11D48');
+      px(14, 2 + by, '#FDE047');
+      px(15, 2 + by, '#FB7185');
+      px(14, 3 + by, '#FB7185');
+      px(13, 4 + by, '#FB7185');
+      px(13, 3 + by, '#FFFFFF');
+      // Tiny knot & slender curving string anchored cleanly to crown (y=9)
+      px(15, 6 + by, '#E11D48');
+      if (frame === 1) {
+        px(15, 6, '#F59E0B');
+        px(14, 7, '#FDA4AF');
+        px(15, 8, '#F59E0B');
+        px(15, 9, '#F59E0B');
+      } else {
+        px(15, 7, '#F59E0B');
+        px(16, 8, '#FDA4AF');
+        px(15, 9, '#F59E0B');
+      }
+      // Subtle floating sunset sparkles clear of both ears
+      px(20, 2 - frame, '#FDE047');
+      px(10, 2 + frame, '#FDA4AF');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
     } else if (m.gear === 'scholar_glasses') {
       hline(7, 13, 12, '#D97706');
       hline(7, 13, 16, '#D97706');
@@ -778,6 +875,16 @@
       hline(24, 25, 17, '#FF2E93');
     } else if (m.gear === 'sonnet_beret') {
       rect(20, 10, 5, 3, '#FB923C');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Add subtle coral/amber sunset-star forehead glint for Helium.
+// ============================================================================
+    } else if (m.gear === 'helium_balloon') {
+      px(15, 11, '#F43F5E');
+      px(16, 11, '#F59E0B');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
     }
 
     // Eyes & Expression
@@ -990,6 +1097,36 @@
       hline(7, 16, 6, '#38BDF8');
       rect(3, 9, 2, 3, '#0EA5E9');
       rect(19, 9, 2, 3, '#0EA5E9');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Add mini bobbing helium_balloon headgear for 24x24 Subagent Cat
+// centered between ears (x: 10..14) with y >= 0 bounds on both frames.
+// ============================================================================
+    } else if (m.gear === 'helium_balloon') {
+      const by = frame === 1 ? -1 : 0;
+      hline(11, 13, 1 + by, '#F43F5E');
+      px(11, 1 + by, '#FB7185');
+      hline(10, 14, 2 + by, '#F43F5E');
+      px(11, 2 + by, '#FFFFFF');
+      px(12, 2 + by, '#FDE047');
+      px(14, 2 + by, '#E11D48');
+      hline(10, 14, 3 + by, '#F43F5E');
+      px(14, 3 + by, '#E11D48');
+      hline(11, 13, 4 + by, '#F43F5E');
+      px(13, 4 + by, '#E11D48');
+      px(12, 5 + by, '#9F1239');
+      if (frame === 1) {
+        px(12, 5, '#F59E0B');
+        px(11, 6, '#F59E0B');
+        px(12, 7, '#F59E0B');
+      } else {
+        px(12, 6, '#F59E0B');
+        px(11, 7, '#F59E0B');
+      }
+      px(8, 2 + frame, '#FDE047');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
     } else if (m.gear === 'scholar_glasses') {
       hline(6, 10, 9, '#FBBF24');
       hline(6, 10, 13, '#FBBF24');
@@ -1049,10 +1186,16 @@
     return g.canvas;
   }
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:04:35
+// Description: Compute expected sprite cache count dynamically from
+// MODEL_ARCHETYPES.length (11 * 2 * 4 * 2 = 176) instead of hardcoded 160.
+// ============================================================================
   // =========================================================================
-  // Lazy Sprite Cache (10 Archetypes * 2 Sizes * 4 States * 2 Frames = 160)
+  // Lazy Sprite Cache (11 Archetypes * 2 Sizes * 4 States * 2 Frames = 176)
   // =========================================================================
 
+  const EXPECTED_SPRITE_COUNT = MODEL_ARCHETYPES.length * 2 * SPRITE_STATES.length * 2;
   let cachedSprites = null;
   let cachedFactory = null;
   let cachedBakeMs = 0;
@@ -1066,7 +1209,14 @@
   function ensureSpriteCache(createCanvasFn) {
     const explicitFactory = typeof createCanvasFn === 'function' ? createCanvasFn : null;
 
-    if (cachedSprites && cachedSprites.size === 160 && (!explicitFactory || explicitFactory === cachedFactory)) {
+    if (
+      cachedSprites &&
+      cachedSprites.size === EXPECTED_SPRITE_COUNT &&
+      (!explicitFactory || explicitFactory === cachedFactory)
+    ) {
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:04:35
+// ============================================================================
       return {
         cache: cachedSprites,
         size: cachedSprites.size,

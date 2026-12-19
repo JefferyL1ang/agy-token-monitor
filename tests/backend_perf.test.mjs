@@ -831,11 +831,18 @@ test('v0.5.4 C1+routed: Ledger v6 byRawModel preserves exact byWorkspace and per
     assert.equal(ledger.getData().version, 6);
     assert.notEqual(canon._etagPart, routed._etagPart);
 
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update canonical Hydrogen label assertions from 'Gemini 4 Hydrogen' to 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
     // Today merges into 1 canonical Hydrogen row vs splits into 2 routed Hydrogen slugs
     assert.deepEqual(
       canon.periods.today.byModel.map((m) => m.model),
-      ['Gemini 4 Hydrogen'],
+      ['Gemini Hydrogen'],
     );
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.deepEqual(
       routed.periods.today.byModel.map((m) => m.model).sort(),
       ['gemini-4-hydrogen', 'gemini-flash-worker-agy'],
@@ -867,9 +874,16 @@ test('v0.5.4 C1+routed: Ledger v6 byRawModel preserves exact byWorkspace and per
 
     // Recent sessions carry canonical activeModelLabel and exact activeRawModel
     const recentById = new Map(routed.recentConversations.map((c) => [c.conversationId, c]));
-    assert.equal(recentById.get(convA)?.activeModelLabel, 'Gemini 4 Hydrogen');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Update recentConversations activeModelLabel assertions to unnumbered 'Gemini Hydrogen' for v0.5.6.
+// ============================================================================
+    assert.equal(recentById.get(convA)?.activeModelLabel, 'Gemini Hydrogen');
     assert.equal(recentById.get(convA)?.activeRawModel, 'gemini-flash-worker-agy');
-    assert.equal(recentById.get(convB)?.activeModelLabel, 'Gemini 4 Hydrogen');
+    assert.equal(recentById.get(convB)?.activeModelLabel, 'Gemini Hydrogen');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
     assert.equal(recentById.get(convB)?.activeRawModel, 'gemini-4-hydrogen');
   } finally {
     clearParserCache();
@@ -2403,8 +2417,15 @@ test('v0.5.5 Fix 7: HTTP E2E /api/resync-ledger (chunked vs {}), frontend VM pol
   // Manifests & balanced [MODIFIED BEGIN/END] annotations across modified files including backend_perf.test.mjs
   const pluginJson = JSON.parse(readFileSync(join(repoRoot, 'plugin.json'), 'utf-8'));
   const packageJson = JSON.parse(readFileSync(join(paneDir, 'package.json'), 'utf-8'));
-  assert.equal(pluginJson.version, '0.5.5');
-  assert.equal(packageJson.version, '0.5.5');
+// ============================================================================
+// [MODIFIED BEGIN] 2026-12-19 10:10:25
+// Description: Bump manifest version assertions from 0.5.5 to 0.5.6.
+// ============================================================================
+  assert.equal(pluginJson.version, '0.5.6');
+  assert.equal(packageJson.version, '0.5.6');
+// ============================================================================
+// [MODIFIED END] 2026-12-19 10:10:25
+// ============================================================================
 
   const modBegin = '[' + 'MODIFIED BEGIN]';
   const modEnd = '[' + 'MODIFIED END]';
